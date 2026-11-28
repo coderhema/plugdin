@@ -1,0 +1,6 @@
+{
+  "name": "Plugdin",
+  "description": "Plugdin lets your team ask questions and get answers from your own files, and shows you whether each answer was worked out on your device or in the cloud.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

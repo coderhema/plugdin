@@ -1,0 +1,593 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAi } from '../services/ai/AiProvider';
+import type { RouteDecision } from '../services/ai/types';
+import { useAppStore } from '../state/AppStore';
+import type { ChatMessageItem } from '../types';
+import { Avatar } from './Avatar';
+import { DeviceAndOfflineBanners, RouteInterruptCards } from './ChatBanners';
+import { ChatMessage } from './ChatMessage';
+import { Composer } from './Composer';
+import { ShuffleIcon, SidebarIcon } from './Icons';
+import { WhyHereDrawer } from './WhyHereDrawer';
+
+interface PendingCloudJob {
+  question: string;
+  privateMode: boolean;
+  mentionedDocIds: string[];
+  decision: RouteDecision;
+}
+
+interface ChatWorkspaceProps {
+  inspectorOpen: boolean;
+  onToggleInspector: () => void;
+  queuedMentionDocId?: string | null;
+  onConsumeQueuedMention?: () => void;
+}
+
+const FREIGHT_STARTER_PROMPTS: { label: string; route: string; question: string }[] = [
+  {
+    label: 'Price per kg to Abuja',
+    route: 'On this device · 1 sheet',
+    question: 'What is our price per kg to Abuja?',
+  },
+  {
+    label: 'Apapa customs checklist',
+    route: 'On this device · 1 PDF',
+    question: 'What is on our customs checklist for Apapa?',
+  },
+  {
+    label: 'Compare 3 docs on margin drop',
+    route: 'Cloud · 3 docs, 84 p.',
+    question:
+      'Compare our Abuja rates, driver overtime rules, and 2025 corridor report to find where margins dropped',
+  },
+  {
+    label: 'Summarise 68-page Confidential audit',
+    route: 'Blocked · Confidential',
+    question: 'Summarise the full 68-page fleet insurance and customs audit schedule',
+  },
+];
+
+function summarizeThreadTitle(question: string): string {
+  const clean = question.replace(/\s+/g, ' ').trim();
+  if (clean.length <= 42) return clean;
+  return `${clean.slice(0, 40).trimEnd()}…`;
+}
+
+export function ChatWorkspace({
+  inspectorOpen,
+  onToggleInspector,
+  queuedMentionDocId,
+  onConsumeQueuedMention,
+}: ChatWorkspaceProps) {
+  const ai = useAi();
+  const {
+    assistant,
+    randomizeAssistantAvatar,
+    policy,
+    documents,
+    team,
+    deviceStatus,
+    refreshDeviceStatus,
+    isOffline,
+    addActivity,
+    activeThread,
+    activeThreadId,
+    updateThreadMessages,
+    setThreadOrigin,
+    clearThread,
+  } = useAppStore();
+
+  const messages = activeThread?.messages ?? [];
+  const ownerName = team[0]?.name ?? 'Owner';
+
+  const [draft, setDraft] = useState('');
+  const [mentionedDocIds, setMentionedDocIds] = useState<string[]>([]);
+  const [privateMode, setPrivateMode] = useState(false);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [pendingConsent, setPendingConsent] = useState<PendingCloudJob | null>(null);
+  const [blockedJob, setBlockedJob] = useState<PendingCloudJob | null>(null);
+  const [errorJob, setErrorJob] = useState<{
+    question: string;
+    mentionedDocIds: string[];
+    message: string;
+  } | null>(null);
+  const [downloadingPct, setDownloadingPct] = useState<number | null>(null);
+  const [inspectedMessage, setInspectedMessage] = useState<ChatMessageItem | null>(null);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const scrollEndRef = useRef<HTMLDivElement | null>(null);
+
+  // Consume 1-click "@ Mention in chat" requests coming from FilesPanel
+  useEffect(() => {
+    if (!queuedMentionDocId) return;
+    setMentionedDocIds((prev) =>
+      prev.includes(queuedMentionDocId) ? prev : [...prev, queuedMentionDocId]
+    );
+    onConsumeQueuedMention?.();
+  }, [queuedMentionDocId, onConsumeQueuedMention]);
+
+  // Reset transient banners & abort any in-flight stream when switching threads
+  useEffect(() => {
+    abortRef.current?.abort();
+    setPendingConsent(null);
+    setBlockedJob(null);
+    setErrorJob(null);
+    setIsStreaming(false);
+  }, [activeThreadId]);
+
+  const isZeroState =
+    messages.length === 0 && !pendingConsent && !blockedJob && !errorJob;
+
+  useEffect(() => {
+    if (!isZeroState) {
+      scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [messages.length, pendingConsent, blockedJob, errorJob, isZeroState]);
+
+  const policySummary =
+    policy.mode === 'device_only'
+      ? 'Device only'
+      : policy.mode === 'always_cloud'
+        ? 'Always cloud (non-Confidential)'
+        : `Cloud above ${policy.cloudAbovePages}\u00A0pages or ${policy.cloudAboveDocs}\u00A0docs`;
+
+  const hasCustomUploadedOnly =
+    !assistant.companyName.toLowerCase().includes('okafor') &&
+    documents.length > 0 &&
+    !documents.some((d) => d.id === 'doc-rates');
+
+  const starterPrompts = hasCustomUploadedOnly
+    ? [
+        {
+          label: `Summarise ${documents[0]?.name ?? 'our latest file'}`,
+          route: 'On this device · 1 file',
+          question: `Summarise the key points from ${documents[0]?.name ?? 'our uploaded files'}`,
+        },
+        {
+          label: `What pricing or policies are in ${assistant.companyName} files?`,
+          route: 'On this device · local search',
+          question: `What pricing or policy details are in ${assistant.companyName} files?`,
+        },
+        ...FREIGHT_STARTER_PROMPTS.slice(2),
+      ]
+    : FREIGHT_STARTER_PROMPTS;
+
+  const executeAsk = useCallback(
+    async (
+      question: string,
+      usePrivate: boolean,
+      docIds: string[],
+      allowCloudOnce = false
+    ) => {
+      const targetThreadId = activeThreadId;
+      if (!targetThreadId) return;
+
+      setPendingConsent(null);
+      setBlockedJob(null);
+      setErrorJob(null);
+
+      const userId = `u-${Date.now()}`;
+      const botId = `a-${Date.now() + 1}`;
+      const nowIso = new Date().toISOString();
+      const historySnapshot = messages
+        .filter((m) => !m.streaming)
+        .map((m) => ({ role: m.role, text: m.text }));
+      const mentionedDocs = docIds
+        .map((id) => documents.find((d) => d.id === id))
+        .filter((d): d is NonNullable<typeof d> => Boolean(d))
+        .map((d) => ({ id: d.id, name: d.name, sensitivity: d.sensitivity }));
+
+      const nextTitle =
+        activeThread && activeThread.messages.length === 0
+          ? summarizeThreadTitle(
+              question || (mentionedDocs[0] ? `About ${mentionedDocs[0].name}` : 'New chat')
+            )
+          : undefined;
+
+      updateThreadMessages(
+        targetThreadId,
+        (prev) => [
+          ...prev,
+          {
+            id: userId,
+            role: 'user',
+            text: question,
+            timestamp: nowIso,
+            privateMode: usePrivate,
+            mentionedDocs: mentionedDocs.length > 0 ? mentionedDocs : undefined,
+          },
+          {
+            id: botId,
+            role: 'assistant',
+            text: '',
+            timestamp: nowIso,
+            streaming: true,
+            questionText: question,
+          },
+        ],
+        nextTitle
+      );
+      setIsStreaming(true);
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      try {
+        const result = await ai.ask(
+          {
+            question,
+            privateMode: usePrivate,
+            history: historySnapshot,
+            mentionedDocIds: docIds.length > 0 ? docIds : undefined,
+          },
+          policy,
+          {
+            allowCloudOnce,
+            signal: controller.signal,
+            onToken: (token) => {
+              updateThreadMessages(targetThreadId, (prev) =>
+                prev.map((m) => (m.id === botId ? { ...m, text: m.text + token } : m))
+              );
+            },
+          }
+        );
+
+        setThreadOrigin(targetThreadId, result.decision.origin);
+        updateThreadMessages(targetThreadId, (prev) =>
+          prev.map((m) =>
+            m.id === botId
+              ? {
+                  ...m,
+                  text: result.answer,
+                  decision: result.decision,
+                  sources: result.sources,
+                  durationMs: result.durationMs,
+                  policySnapshot: { ...policy },
+                  streaming: false,
+                }
+              : m
+          )
+        );
+
+        addActivity({
+          actor: ownerName,
+          timestamp: new Date().toISOString(),
+          origin: result.decision.origin,
+          documentsUsed: Array.from(new Set(result.sources.map((s) => s.docName))),
+          questionPreview: usePrivate ? null : question,
+          privateMode: usePrivate,
+        });
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          updateThreadMessages(targetThreadId, (prev) =>
+            prev.map((m) =>
+              m.id === botId ? { ...m, text: m.text || 'Reply stopped.', streaming: false } : m
+            )
+          );
+        } else {
+          updateThreadMessages(targetThreadId, (prev) => prev.filter((m) => m.id !== botId));
+          setErrorJob({
+            question,
+            mentionedDocIds: docIds,
+            message:
+              err instanceof Error
+                ? err.message
+                : 'Something interrupted the reply. Try sending your question again.',
+          });
+        }
+      } finally {
+        setIsStreaming(false);
+        abortRef.current = null;
+      }
+    },
+    [
+      ai,
+      policy,
+      messages,
+      documents,
+      activeThread,
+      activeThreadId,
+      updateThreadMessages,
+      setThreadOrigin,
+      addActivity,
+      ownerName,
+    ]
+  );
+
+  const submitQuestion = useCallback(
+    async (rawQuestion: string, overrideDocIds?: string[]) => {
+      const docIds = overrideDocIds ?? mentionedDocIds;
+      const trimmed = rawQuestion.trim();
+      const question =
+        trimmed ||
+        (docIds.length === 1
+          ? 'Summarise the key details in this file.'
+          : docIds.length > 1
+            ? 'Compare the key details across these mentioned files.'
+            : '');
+      if (!question || isStreaming) return;
+
+      setDraft('');
+      setMentionedDocIds([]);
+      setPendingConsent(null);
+      setBlockedJob(null);
+      setErrorJob(null);
+
+      const decision = await ai.planRoute(
+        {
+          question,
+          privateMode,
+          history: [],
+          mentionedDocIds: docIds.length > 0 ? docIds : undefined,
+        },
+        policy
+      );
+      if (activeThreadId) {
+        setThreadOrigin(activeThreadId, decision.origin);
+      }
+
+      if (decision.blocked) {
+        setBlockedJob({ question, privateMode, mentionedDocIds: docIds, decision });
+        return;
+      }
+      if (isOffline && decision.origin === 'cloud') {
+        setErrorJob({
+          question,
+          mentionedDocIds: docIds,
+          message:
+            'You are offline, so cloud jobs are unavailable. Narrow the question so it fits on this device, or reconnect.',
+        });
+        return;
+      }
+      if (decision.origin === 'cloud' && decision.needsConsent) {
+        setPendingConsent({ question, privateMode, mentionedDocIds: docIds, decision });
+        return;
+      }
+      await executeAsk(question, privateMode, docIds, false);
+    },
+    [
+      ai,
+      isOffline,
+      isStreaming,
+      policy,
+      privateMode,
+      mentionedDocIds,
+      executeAsk,
+      activeThreadId,
+      setThreadOrigin,
+    ]
+  );
+
+  const handlePrepareDevice = async () => {
+    setDownloadingPct(deviceStatus.progress ?? 42);
+    await ai.prepareDevice((pct) => setDownloadingPct(pct));
+    setDownloadingPct(null);
+    await refreshDeviceStatus();
+  };
+
+  return (
+    <div className="relative flex-1 flex flex-col sm:min-h-0">
+      {/* Astryx Chat Header Bar */}
+      <div className="shrink-0 h-12 px-4 sm:px-5 border-b border-hairline flex items-center justify-between gap-3">
+        <p className="text-sm font-semibold text-ink truncate min-w-0">
+          {activeThread?.title || 'New chat'}
+        </p>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {!isZeroState && (
+            <button
+              type="button"
+              onClick={() => {
+                abortRef.current?.abort();
+                if (activeThreadId) clearThread(activeThreadId);
+                setPendingConsent(null);
+                setBlockedJob(null);
+                setErrorJob(null);
+              }}
+              className="btn-press text-xs font-medium link-inline bg-transparent border-0 cursor-pointer px-2 py-1 whitespace-nowrap"
+            >
+              Clear
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onToggleInspector}
+            aria-label={inspectorOpen ? 'Hide workspace panel' : 'Show workspace panel'}
+            aria-pressed={inspectorOpen}
+            className="hidden xl:inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-lg text-xs font-medium text-muted hover:text-ink hover:bg-subtle bg-transparent border-0 cursor-pointer whitespace-nowrap"
+          >
+            <SidebarIcon size={16} filled={inspectorOpen} />
+            <span>{inspectorOpen ? 'Hide panel' : 'Workspace'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Zero-State: Astryx AI Chat Landing Template */}
+      {isZeroState ? (
+        <div className="relative flex-1 sm:overflow-y-auto px-4 sm:px-6 py-8 flex flex-col justify-center">
+          <div className="max-w-[660px] w-full mx-auto space-y-6">
+            <DeviceAndOfflineBanners
+              deviceStatus={deviceStatus}
+              downloadingPct={downloadingPct}
+              isOffline={isOffline}
+              onPrepareDevice={() => void handlePrepareDevice()}
+            />
+
+            <div className="text-center space-y-3">
+              <div className="flex flex-col items-center gap-2">
+                <button
+                  type="button"
+                  onClick={randomizeAssistantAvatar}
+                  title={`Shuffle a new pixel avatar for ${assistant.name}`}
+                  aria-label={`Generate new random pixel avatar for ${assistant.name}`}
+                  className="group relative btn-press inline-flex items-center justify-center rounded-[10px] bg-transparent border-0 p-0 cursor-pointer"
+                >
+                  <Avatar
+                    name={assistant.name}
+                    size="xl"
+                    tone="assistant"
+                    seed={assistant.avatarSeed}
+                    status={isOffline ? 'offline' : 'online'}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-1.5 -right-1.5 inline-flex items-center justify-center h-6 w-6 rounded-full bg-surface border border-hairline text-muted group-hover:text-ink group-hover:border-edge shadow-xs"
+                  >
+                    <ShuffleIcon size={12} />
+                  </span>
+                </button>
+              </div>
+              <div className="space-y-1.5">
+                <h1 className="astryx-display text-ink">
+                  Ask <span translate="no">{assistant.name}</span> anything from your files
+                </h1>
+                <p className="text-sm text-muted max-w-[54ch] mx-auto leading-relaxed">
+                  {assistant.name} answers from {assistant.companyName}’s files — type{' '}
+                  <span className="font-mono text-ink">@</span> to target specific files. {policySummary}.
+                </p>
+              </div>
+            </div>
+
+            {/* Centered Astryx 28px-Radius Prompt Composer */}
+            <Composer
+              assistantName={assistant.name}
+              companyName={assistant.companyName}
+              value={draft}
+              onChange={setDraft}
+              documents={documents}
+              mentionedDocIds={mentionedDocIds}
+              onMentionedDocIdsChange={setMentionedDocIds}
+              privateMode={privateMode}
+              onPrivateModeChange={setPrivateMode}
+              onSubmit={() => void submitQuestion(draft)}
+              isBusy={isStreaming}
+              onCancel={() => abortRef.current?.abort()}
+            />
+
+            {/* Suggestion Buttons below composer */}
+            <div
+              aria-label="Suggested questions"
+              className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1"
+            >
+              {starterPrompts.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => void submitQuestion(item.question, [])}
+                  className="btn-press text-left px-4 py-3 rounded-2xl border border-hairline bg-subtle/70 hover:bg-subtle hover:border-edge cursor-pointer space-y-0.5"
+                >
+                  <span className="block text-sm font-medium text-ink leading-snug">
+                    {item.label}
+                  </span>
+                  <span className="block text-xs font-mono text-smoke">{item.route}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* Active State: Astryx AI Chat Conversation Template */
+        <>
+          <div className="relative flex-1 sm:overflow-y-auto px-4 sm:px-6 py-6">
+            <div className="max-w-[680px] mx-auto space-y-6">
+              <DeviceAndOfflineBanners
+                deviceStatus={deviceStatus}
+                downloadingPct={downloadingPct}
+                isOffline={isOffline}
+                onPrepareDevice={() => void handlePrepareDevice()}
+              />
+
+              <div className="space-y-6">
+                {messages.map((msg) => (
+                  <ChatMessage
+                    key={msg.id}
+                    message={msg}
+                    assistantName={assistant.name}
+                    assistantAvatarSeed={assistant.avatarSeed}
+                    userName={ownerName}
+                    isOffline={isOffline}
+                    onInspectWhy={(m) => setInspectedMessage(m)}
+                  />
+                ))}
+              </div>
+
+              <RouteInterruptCards
+                pendingConsent={pendingConsent}
+                blockedJob={blockedJob}
+                errorJob={errorJob}
+                isOffline={isOffline}
+                onConfirmCloud={() =>
+                  pendingConsent &&
+                  void executeAsk(
+                    pendingConsent.question,
+                    pendingConsent.privateMode,
+                    pendingConsent.mentionedDocIds,
+                    true
+                  )
+                }
+                onCancelCloud={() => {
+                  if (pendingConsent) {
+                    setDraft(pendingConsent.question);
+                    setMentionedDocIds(pendingConsent.mentionedDocIds);
+                  }
+                  setPendingConsent(null);
+                }}
+                onNarrowQuestion={() => {
+                  if (blockedJob) {
+                    setDraft(blockedJob.question);
+                    setMentionedDocIds(blockedJob.mentionedDocIds);
+                  }
+                  setBlockedJob(null);
+                }}
+                onAllowCloudOnce={() =>
+                  blockedJob &&
+                  void executeAsk(
+                    blockedJob.question,
+                    false,
+                    blockedJob.mentionedDocIds,
+                    true
+                  )
+                }
+                onRetryError={() =>
+                  errorJob && void submitQuestion(errorJob.question, errorJob.mentionedDocIds)
+                }
+              />
+
+              <div ref={scrollEndRef} />
+            </div>
+          </div>
+
+          <div className="shrink-0 bg-surface px-4 sm:px-6 pt-2 pb-4">
+            <div className="max-w-[680px] mx-auto">
+              <Composer
+                assistantName={assistant.name}
+                companyName={assistant.companyName}
+                value={draft}
+                onChange={setDraft}
+                documents={documents}
+                mentionedDocIds={mentionedDocIds}
+                onMentionedDocIdsChange={setMentionedDocIds}
+                privateMode={privateMode}
+                onPrivateModeChange={setPrivateMode}
+                onSubmit={() => void submitQuestion(draft)}
+                isBusy={isStreaming}
+                onCancel={() => abortRef.current?.abort()}
+              />
+            </div>
+          </div>
+        </>
+      )}
+
+      <WhyHereDrawer
+        open={inspectedMessage !== null}
+        onClose={() => setInspectedMessage(null)}
+        question={inspectedMessage?.questionText ?? ''}
+        decision={inspectedMessage?.decision ?? null}
+        sources={inspectedMessage?.sources ?? []}
+        policy={inspectedMessage?.policySnapshot ?? policy}
+        durationMs={inspectedMessage?.durationMs}
+      />
+    </div>
+  );
+}
