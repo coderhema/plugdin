@@ -459,23 +459,26 @@ export function ChatWorkspace({
             </div>
 
             {/* Centered Astryx 28px-Radius Prompt Composer */}
-            <Composer
-              assistantName={assistant.name}
-              companyName={assistant.companyName}
-              value={draft}
-              onChange={setDraft}
-              documents={documents}
-              mentionedDocIds={mentionedDocIds}
-              onMentionedDocIdsChange={setMentionedDocIds}
-              privateMode={privateMode}
-              onPrivateModeChange={setPrivateMode}
-              onSubmit={() => void submitQuestion(draft)}
-              isBusy={isStreaming}
-              onCancel={() => abortRef.current?.abort()}
-            />
+            <div data-tour="ask">
+              <Composer
+                assistantName={assistant.name}
+                companyName={assistant.companyName}
+                value={draft}
+                onChange={setDraft}
+                documents={documents}
+                mentionedDocIds={mentionedDocIds}
+                onMentionedDocIdsChange={setMentionedDocIds}
+                privateMode={privateMode}
+                onPrivateModeChange={setPrivateMode}
+                onSubmit={() => void submitQuestion(draft)}
+                isBusy={isStreaming}
+                onCancel={() => abortRef.current?.abort()}
+              />
+            </div>
 
             {/* Suggestion Buttons below composer */}
             <div
+              data-tour="starters"
               aria-label="Suggested questions"
               className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1"
             >
@@ -502,6 +505,12 @@ export function ChatWorkspace({
               { label: 'MCP', onClick: () => onOpenPanel?.('mcp') },
             ]}
             developers={[{ label: 'Local MCP server', onClick: () => onOpenPanel?.('mcp', 'mcp-local') }]}
+            invite={{ label: 'Add your own files', onClick: () => onOpenPanel?.('files') }}
+            tour={[
+              { target: '[data-tour="ask"]', title: 'Ask in plain words', body: `Type a question for ${assistant.name}. Type @ to point at one file.` },
+              { target: '[data-tour="starters"]', title: 'Each starter shows where it would run', body: 'On this device for short questions, in the cloud for long ones. Every reply carries a badge saying which.' },
+              { target: '[data-tour="nav"]', title: 'Files, rules, MCP and team', body: 'Add files, set where questions may run, connect other apps, and invite people.' },
+            ]}
           />
         </div>
       ) : (

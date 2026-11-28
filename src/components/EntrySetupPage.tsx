@@ -348,6 +348,7 @@ export function EntrySetupPage() {
 
   const composerElement = (
     <form
+      data-tour="composer"
       onSubmit={handleFormSubmit}
       onDragOver={(e) => {
         e.preventDefault();
@@ -478,6 +479,7 @@ export function EntrySetupPage() {
             <button
               type="button"
               onClick={handleSkipDemo}
+              data-tour="demo"
               className="btn-press min-h-[36px] px-3 rounded-lg text-xs font-medium text-muted hover:text-ink hover:bg-subtle bg-transparent border-0 cursor-pointer whitespace-nowrap shrink-0"
             >
               Open Okafor Freight demo
@@ -533,6 +535,7 @@ export function EntrySetupPage() {
               {composerElement}
 
               <div
+                data-tour="starters"
                 aria-label="Quick business setup examples"
                 className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1"
               >
@@ -563,10 +566,15 @@ export function EntrySetupPage() {
                     window.scrollTo({ top: 0 });
                   },
                 },
-                { label: 'Open the Okafor demo', onClick: handleSkipDemo },
               ]}
               developers={[
                 { label: 'Local MCP server (demo)', onClick: () => openDemoAt('mcp', 'mcp-local') },
+              ]}
+              invite={{ label: 'Try the Okafor demo', onClick: handleSkipDemo }}
+              tour={[
+                { target: '[data-tour="composer"]', title: 'Start by describing your business', body: 'Say what it’s called and what to call your assistant. You can attach price lists or guides here too.' },
+                { target: '[data-tour="starters"]', title: 'Or start from an example', body: 'Each one sets up a sample business in a tap. Nothing is uploaded.' },
+                { target: '[data-tour="demo"]', title: 'Want to look around first?', body: 'The demo opens a full workspace with sample freight files, so you can ask questions straight away.' },
               ]}
             />
           </main>

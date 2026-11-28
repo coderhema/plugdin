@@ -303,7 +303,7 @@ export function WorkspacePage() {
         </div>
 
         {/* Astryx Workspace Navigation Section */}
-        <div className="space-y-0.5 px-1 pt-1">
+        <div data-tour="nav" className="space-y-0.5 px-1 pt-1">
           {!collapsed && (
             <p className="px-2.5 pb-1 text-xs font-medium text-smoke">Workspace</p>
           )}
