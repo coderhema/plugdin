@@ -39,7 +39,7 @@ export const INITIAL_DOCUMENTS: KnowledgeDocument[] = [
   },
   {
     id: 'doc-contract',
-    name: 'Dangote_Corridor_Master_Haulage_Agreement_2026.pdf',
+    name: 'Northern_Corridor_Master_Haulage_Agreement_2026.pdf',
     type: 'PDF',
     sizeBytes: 2_202_009,
     pages: 18,

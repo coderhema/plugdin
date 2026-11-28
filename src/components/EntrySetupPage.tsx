@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import type { Policy } from '../services/ai/types';
+import { addFiles } from '../services/knowledge/addFiles';
 import { useAppStore } from '../state/AppStore';
 import type { KnowledgeDocument } from '../types';
 import { formatBytes } from '../utils/format';
@@ -64,36 +65,6 @@ const QUICK_STARTERS: { title: string; subtitle: string; prompt: string }[] = [
       'Set up Balogun Chambers with assistant Kemi for contract reviews, strictly device only.',
   },
 ];
-
-function filesToDocuments(files: FileList | File[]): KnowledgeDocument[] {
-  return Array.from(files).map((f) => {
-    const ext = f.name.split('.').pop()?.toLowerCase();
-    const type =
-      ext === 'xlsx' || ext === 'xls'
-        ? 'Sheet'
-        : ext === 'csv'
-          ? 'CSV'
-          : ext === 'doc' || ext === 'docx'
-            ? 'Doc'
-            : 'PDF';
-    return {
-      id: `setup-doc-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
-      name: f.name,
-      type,
-      sizeBytes: Math.max(14_200, f.size),
-      pages: Math.max(2, Math.min(40, Math.round(f.size / 90_000) || 5)),
-      sensitivity: 'internal',
-      lastIndexedAt: new Date().toISOString(),
-      status: 'indexed',
-      keywords: f.name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, ' ')
-        .split(' ')
-        .filter(Boolean),
-      summary: `Uploaded during business setup (${f.name}). Ready for instant answers.`,
-    };
-  });
-}
 
 function cleanPhrase(raw: string): string {
   return raw
@@ -241,10 +212,14 @@ export function EntrySetupPage() {
     }
   }, [messages.length, isZeroState]);
 
+  const [readingFiles, setReadingFiles] = useState(false);
+
   const stageFiles = (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const docs = filesToDocuments(files);
-    setPendingFiles((prev) => [...prev, ...docs]);
+    setReadingFiles(true);
+    void addFiles(Array.from(files))
+      .then((docs) => setPendingFiles((prev) => [...prev, ...docs]))
+      .finally(() => setReadingFiles(false));
   };
 
   const handleDrop = (e: DragEvent<HTMLFormElement>) => {
@@ -391,8 +366,13 @@ export function EntrySetupPage() {
         Describe your business and assistant name
       </label>
 
-      {pendingFiles.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 pb-2.5">
+      {(pendingFiles.length > 0 || readingFiles) && (
+        <div className="flex flex-wrap gap-1.5 pb-2.5" aria-live="polite">
+          {readingFiles && (
+            <span className="inline-flex items-center rounded-lg border border-hairline bg-subtle px-2.5 py-1 text-xs text-muted">
+              Reading files on this device…
+            </span>
+          )}
           {pendingFiles.map((file) => {
             const Icon = file.type === 'Sheet' || file.type === 'CSV' ? TableIcon : FileIcon;
             return (
@@ -407,6 +387,11 @@ export function EntrySetupPage() {
                 <span className="font-mono text-[11px] text-smoke shrink-0 tabular-nums">
                   {formatBytes(file.sizeBytes)}
                 </span>
+                {file.status === 'parse_failed' && (
+                  <span className="text-[11px] text-danger shrink-0" title={file.parseError}>
+                    can’t read
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() =>

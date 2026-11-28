@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { DEFAULT_PIXEL_AVATAR_SEED, generateRandomAvatarSeed } from '../components/Avatar';
-import { setLiveAssistant, setLiveOffline } from '../mock/assistantStore';
+import { setLiveAssistant, setLiveOffline, setLivePolicy } from '../mock/assistantStore';
 import { INITIAL_CONNECTIONS } from '../mock/connections';
 import { INITIAL_API_KEYS, INITIAL_CUSTOM_TOOLS } from '../mock/developer';
 import { INITIAL_DOCUMENTS } from '../mock/documents';
@@ -20,6 +20,7 @@ import {
 } from '../mock/team';
 import { useAi } from '../services/ai/AiProvider';
 import { wasmOfflineEngine } from '../services/ai/WasmOfflineEngine';
+import { knowledgeBase } from '../services/knowledge/knowledgeBase';
 import type { DeviceStatus, Origin, Policy } from '../services/ai/types';
 import type {
   ActivityEntry,
@@ -178,6 +179,26 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     document.documentElement.classList.toggle('dark', darkMode);
     delete document.documentElement.dataset.theme;
   }, [darkMode]);
+
+  useEffect(() => {
+    setLivePolicy(policy);
+  }, [policy]);
+
+  // Bring back documents the user added in earlier sessions (text is stored in IndexedDB on this device).
+  useEffect(() => {
+    let cancelled = false;
+    void knowledgeBase.load().then((stored) => {
+      if (cancelled || stored.length === 0) return;
+      setDocuments((prev) => {
+        const have = new Set(prev.map((d) => d.id));
+        const fresh = stored.filter((d) => !have.has(d.id));
+        return fresh.length ? [...fresh, ...prev] : prev;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     setLiveDocuments(documents);

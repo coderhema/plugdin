@@ -44,6 +44,8 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 }
 
 export class MockAiService implements AiService {
+  public readonly mode = 'demo' as const;
+  public readonly engineLabel = 'Demo data';
   private internalStatus: DeviceStatus = 'ready';
   private downloadProgress = 42;
 
@@ -537,7 +539,8 @@ export class MockAiService implements AiService {
 
   public async runTool(
     toolName: string,
-    args: unknown
+    args: unknown,
+    _meta?: { handlerType: 'knowledge' | 'webhook'; webhookUrl?: string }
   ): Promise<{ origin: Origin; output: unknown; durationMs: number }> {
     const started = performance.now();
     const record = (typeof args === 'object' && args !== null ? args : {}) as Record<

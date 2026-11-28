@@ -24,6 +24,7 @@ import { McpPanel } from '../components/SinglePage/McpPanel';
 import { RulesPanel } from '../components/SinglePage/RulesPanel';
 import { TeamPanel } from '../components/SinglePage/TeamPanel';
 import { Toast } from '../components/Toast';
+import { useAi } from '../services/ai/AiProvider';
 import { useAppStore } from '../state/AppStore';
 
 type SidePanelTab = 'files' | 'rules' | 'mcp' | 'team';
@@ -37,6 +38,7 @@ const SIDE_TABS: { id: SidePanelTab; label: string; icon: typeof FileIcon }[] = 
 ];
 
 export function WorkspacePage() {
+  const ai = useAi();
   const {
     workspaceReady,
     reopenSetup,
@@ -369,7 +371,7 @@ export function WorkspacePage() {
                   {ownerName}
                 </p>
                 <p className="text-[11px] font-mono text-smoke truncate leading-tight tabular-nums">
-                  {deviceStatus.detail}
+                  {ai.engineLabel} · {deviceStatus.detail}
                   {isOffline ? ' · Offline' : ''}
                 </p>
               </div>

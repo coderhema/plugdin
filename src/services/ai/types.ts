@@ -42,7 +42,13 @@ export interface Policy {
   askBeforeCloud: boolean;
 }
 
+/** 'live' = Firebase AI Logic. 'demo' = scripted sample data, no model. 'extractive' = real retrieval, no model (dev check). */
+export type EngineMode = 'live' | 'demo' | 'extractive';
+
 export interface AiService {
+  readonly mode: EngineMode;
+  /** Short human label, e.g. "Firebase AI Logic" or "Demo data". */
+  readonly engineLabel: string;
   getDeviceStatus(): Promise<{ status: DeviceStatus; progress?: number; detail: string }>;
   prepareDevice(onProgress: (pct: number) => void): Promise<void>;
   planRoute(req: AskRequest, policy: Policy): Promise<RouteDecision>; // no model call: decides where it WOULD run
@@ -54,6 +60,7 @@ export interface AiService {
   draftToneSample(tone: 'plain' | 'formal' | 'warm', rules: string[]): Promise<string>; // for the wizard live preview
   runTool(
     toolName: string,
-    args: unknown
+    args: unknown,
+    meta?: { handlerType: 'knowledge' | 'webhook'; webhookUrl?: string }
   ): Promise<{ origin: Origin; output: unknown; durationMs: number }>;
 }

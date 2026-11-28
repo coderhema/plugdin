@@ -97,17 +97,17 @@ export const SCRIPTED_QAS: ScriptedQa[] = [
     passagesCount: 2,
     pagesOverride: 18,
     answer:
-      'Under Clause 14.2 of the Dangote Corridor Master Haulage Agreement, deliveries arriving past the 6-hour grace window incur a deduction of 1.5% of the trip fee for each 12-hour block, capped at 10% total. Delays caused by Apapa or Tin Can port gridlock are exempt if Dispatch attaches a stamped terminal gate slip within 24 hours.',
+      'Under Clause 14.2 of the Northern Corridor Master Haulage Agreement, deliveries arriving past the 6-hour grace window incur a deduction of 1.5% of the trip fee for each 12-hour block, capped at 10% total. Delays caused by Apapa or Tin Can port gridlock are exempt if Dispatch attaches a stamped terminal gate slip within 24 hours.',
     sources: [
       {
         docId: 'doc-contract',
-        docName: 'Dangote_Corridor_Master_Haulage_Agreement_2026.pdf',
+        docName: 'Northern_Corridor_Master_Haulage_Agreement_2026.pdf',
         locator: 'p. 11',
         excerpt: 'Clause 14.2: 6-hour grace window; 1.5% trip fee deduction per 12h late, capped at 10%.',
       },
       {
         docId: 'doc-contract',
-        docName: 'Dangote_Corridor_Master_Haulage_Agreement_2026.pdf',
+        docName: 'Northern_Corridor_Master_Haulage_Agreement_2026.pdf',
         locator: 'p. 12',
         excerpt: 'Port access delays exempt upon submission of stamped Apapa or Tin Can gate timestamp.',
       },

@@ -15,6 +15,9 @@ export interface KnowledgeDocument {
   parseError?: string;
   keywords: string[];
   summary: string;
+  /** True when real extracted text is stored on this device and searchable. */
+  hasText?: boolean;
+  chunkCount?: number;
 }
 
 export type ConnectionStatus = 'connected' | 'needs_attention' | 'not_connected' | 'preview';

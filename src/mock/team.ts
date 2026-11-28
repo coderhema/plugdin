@@ -86,7 +86,7 @@ export const INITIAL_ACTIVITY: ActivityEntry[] = [
     actor: 'Chidi Okafor',
     timestamp: '2026-11-27T15:12:00Z',
     origin: 'on_device',
-    documentsUsed: ['Dangote_Corridor_Master_Haulage_Agreement_2026.pdf'],
+    documentsUsed: ['Northern_Corridor_Master_Haulage_Agreement_2026.pdf'],
     questionPreview: null,
     privateMode: true,
   },

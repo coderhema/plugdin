@@ -137,20 +137,26 @@ export function ChatWorkspace({
     documents.length > 0 &&
     !documents.some((d) => d.id === 'doc-rates');
 
+  const readable = documents.filter((d) => d.status === 'indexed');
   const starterPrompts = hasCustomUploadedOnly
     ? [
-        {
-          label: `Summarise ${documents[0]?.name ?? 'our latest file'}`,
-          route: 'On this device · 1 file',
-          question: `Summarise the key points from ${documents[0]?.name ?? 'our uploaded files'}`,
+        readable[0] && {
+          label: `Summarise ${readable[0].name}`,
+          route: `${readable[0].type} · ${readable[0].pages} page${readable[0].pages === 1 ? '' : 's'}`,
+          question: `Summarise the key points from ${readable[0].name}`,
         },
-        {
-          label: `What pricing or policies are in ${assistant.companyName} files?`,
-          route: 'On this device · local search',
-          question: `What pricing or policy details are in ${assistant.companyName} files?`,
+        (readable[1] ?? readable[0]) &&
+          (readable[1] ?? readable[0]).keywords[0] && {
+            label: `What does ${(readable[1] ?? readable[0]).name} say about ${(readable[1] ?? readable[0]).keywords[0]}?`,
+            route: `${(readable[1] ?? readable[0]).type} · local search`,
+            question: `What does ${(readable[1] ?? readable[0]).name} say about ${(readable[1] ?? readable[0]).keywords[0]}?`,
+          },
+        readable.length > 1 && {
+          label: `Compare ${readable[0].name} and ${readable[1].name}`,
+          route: `${readable.length > 2 ? 'Cloud likely' : 'Two files'} · asks first`,
+          question: `Compare ${readable[0].name} and ${readable[1].name}`,
         },
-        ...FREIGHT_STARTER_PROMPTS.slice(2),
-      ]
+      ].filter((x): x is { label: string; route: string; question: string } => Boolean(x))
     : FREIGHT_STARTER_PROMPTS;
 
   const executeAsk = useCallback(

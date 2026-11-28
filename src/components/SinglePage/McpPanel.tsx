@@ -125,7 +125,10 @@ export function McpPanel() {
     setArgsError(null);
     setRunning(true);
     try {
-      const res = await ai.runTool(activeTool.name, payload.value);
+      const res = await ai.runTool(activeTool.name, payload.value, {
+        handlerType: activeTool.handlerType,
+        webhookUrl: activeTool.webhookUrl,
+      });
       setToolResult(res);
     } finally {
       setRunning(false);

@@ -1,6 +1,8 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { INITIAL_DOCUMENTS } from '../../mock/documents';
 import type { Sensitivity } from '../../services/ai/types';
+import { addFiles } from '../../services/knowledge/addFiles';
+import { knowledgeBase } from '../../services/knowledge/knowledgeBase';
 import { useAppStore } from '../../state/AppStore';
 import type { KnowledgeDocument } from '../../types';
 import { formatBytes, formatDateTime, formatNumber } from '../../utils/format';
@@ -56,37 +58,29 @@ export function FilesPanel({
     return true;
   });
 
+  const [reading, setReading] = useState(false);
+
   const handleUpload = (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const added: KnowledgeDocument[] = Array.from(files).map((f) => {
-      const ext = f.name.split('.').pop()?.toLowerCase();
-      const type =
-        ext === 'xlsx' || ext === 'xls'
-          ? 'Sheet'
-          : ext === 'csv'
-            ? 'CSV'
-            : ext === 'doc' || ext === 'docx'
-              ? 'Doc'
-              : 'PDF';
-      return {
-        id: `doc-${Date.now()}-${Math.random().toString(16).slice(2, 6)}`,
-        name: f.name,
-        type,
-        sizeBytes: Math.max(12_400, f.size),
-        pages: Math.max(2, Math.min(35, Math.round(f.size / 95_000) || 4)),
-        sensitivity: 'internal',
-        lastIndexedAt: new Date().toISOString(),
-        status: 'indexed',
-        keywords: f.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean),
-        summary: `Uploaded file ${f.name} indexed for ${assistant.companyName}.`,
-      };
-    });
-    setDocuments((prev) => [...added, ...prev]);
-    setFilter('all');
-    showToast({
-      message:
-        added.length === 1 ? `Added ${added[0].name}.` : `Added ${added.length} files.`,
-    });
+    setReading(true);
+    void addFiles(Array.from(files))
+      .then((added) => {
+        setDocuments((prev) => [...added, ...prev]);
+        setFilter('all');
+        const failed = added.filter((d) => d.status === 'parse_failed').length;
+        const ok = added.length - failed;
+        showToast({
+          message:
+            failed === 0
+              ? added.length === 1
+                ? `Read ${added[0].name} on this device.`
+                : `Read ${added.length} files on this device.`
+              : ok === 0
+                ? `Could not read ${failed === 1 ? added[0].name : `${failed} files`}. See the note on the file.`
+                : `Read ${ok} file${ok === 1 ? '' : 's'}. ${failed} could not be read.`,
+        });
+      })
+      .finally(() => setReading(false));
   };
 
   const handleDrop = (e: DragEvent<HTMLButtonElement>) => {
@@ -97,6 +91,8 @@ export function FilesPanel({
 
   const handleSensitivity = (id: string, sensitivity: Sensitivity) => {
     setDocuments((prev) => prev.map((d) => (d.id === id ? { ...d, sensitivity } : d)));
+    const target = documents.find((d) => d.id === id);
+    if (target) void knowledgeBase.updateMeta({ ...target, sensitivity });
     showToast({
       message:
         sensitivity === 'confidential'
@@ -122,31 +118,24 @@ export function FilesPanel({
   };
 
   const handleFixParse = (id: string) => {
-    setDocuments((prev) =>
-      prev.map((d) => (d.id === id ? { ...d, status: 'indexing', parseError: undefined } : d))
-    );
-    window.setTimeout(() => {
-      setDocuments((prev) =>
-        prev.map((d) =>
-          d.id === id
-            ? { ...d, status: 'indexed', pages: 14, lastIndexedAt: new Date().toISOString() }
-            : d
-        )
-      );
-      showToast({ message: `Text scan finished — 14 pages ready for ${assistant.name}.` });
-    }, 750);
+    const doc = documents.find((d) => d.id === id);
+    showToast({ message: `Choose a text version of ${doc?.name ?? 'this file'}.` });
+    fileInputRef.current?.click();
   };
 
   const handleRemove = (id: string) => {
     const doc = documents.find((d) => d.id === id);
     if (!doc) return;
     const idx = documents.findIndex((d) => d.id === id);
+    const savedChunks = knowledgeBase.chunksOf(id);
+    void knowledgeBase.removeDocument(id);
     setDocuments((prev) => prev.filter((d) => d.id !== id));
     showToast(
       {
         message: `Removed ${doc.name}.`,
         undoLabel: 'Undo',
         onUndo: () => {
+          void knowledgeBase.restoreDocument(doc, savedChunks);
           setDocuments((prev) => {
             if (prev.some((d) => d.id === doc.id)) return prev;
             const next = [...prev];
@@ -164,7 +153,7 @@ export function FilesPanel({
       <div className="space-y-1">
         <h2 className="astryx-heading-2 text-ink">Company files</h2>
         <p className="astryx-supporting">
-          Drop your PDFs or spreadsheets below. Tap <strong className="font-medium text-ink">Confidential</strong> on any file to keep it strictly on this device.
+          Drop PDFs, CSV sheets or text files below. Their text is read and stored on this device. Tap <strong className="font-medium text-ink">Confidential</strong> on any file to keep it strictly on this device.
         </p>
       </div>
 
@@ -196,10 +185,10 @@ export function FilesPanel({
           <UploadIcon size={17} />
         </span>
         <span className="block text-sm font-medium text-ink">
-          {isDragging ? 'Release to add files' : 'Drop files here or click to upload'}
+          {reading ? 'Reading files on this device…' : isDragging ? 'Release to add files' : 'Drop files here or click to upload'}
         </span>
         <span className="block text-xs text-muted mt-0.5">
-          PDF, Excel, CSV, or Word · Indexed on this device ({formatBytes(totalBytes)} of 250&nbsp;MB)
+          PDF, CSV, TXT or Markdown · Read on this device ({formatBytes(totalBytes)} of 250&nbsp;MB)
         </span>
         <span
           aria-hidden="true"
@@ -342,7 +331,7 @@ export function FilesPanel({
                           ? 'Could not read scan'
                           : doc.status === 'indexing'
                             ? 'Reading file…'
-                            : `${formatNumber(doc.pages)}\u00A0pages`}
+                            : `${formatNumber(doc.pages)}\u00A0${doc.pages === 1 ? 'page' : 'pages'}`}
                         {' · '}
                         <span className={isConfidential ? 'text-danger font-medium' : 'text-muted'}>
                           {isConfidential ? 'Device only' : 'Device + cloud'}
@@ -400,7 +389,7 @@ export function FilesPanel({
                       onClick={() => handleFixParse(doc.id)}
                       className="btn-primary text-xs min-h-[34px] py-1 px-3 w-full"
                     >
-                      Fix automatically with text scan
+                      Add a readable version
                     </button>
                   </div>
                 )}
@@ -469,7 +458,7 @@ export function FilesPanel({
                   onClick={() => handleFixParse(previewDoc.id)}
                   className="btn-primary text-xs min-h-[36px] w-full"
                 >
-                  Fix automatically with text scan
+                  Add a readable version
                 </button>
               </div>
             )}

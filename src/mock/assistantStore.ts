@@ -1,3 +1,5 @@
+import type { Policy } from '../services/ai/types';
+import { DEFAULT_POLICY } from './team';
 import type { AssistantProfile } from '../types';
 import { INITIAL_ASSISTANT } from './team';
 
@@ -18,4 +20,14 @@ export function getLiveOffline(): boolean {
 
 export function setLiveOffline(offline: boolean): void {
   liveOfflineFlag = offline;
+}
+
+let livePolicy: Policy = DEFAULT_POLICY;
+
+export function getLivePolicy(): Policy {
+  return livePolicy;
+}
+
+export function setLivePolicy(next: Policy): void {
+  livePolicy = next;
 }
