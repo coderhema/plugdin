@@ -151,9 +151,9 @@ export function FilesPanel({
   return (
     <div className="relative space-y-5">
       <div className="space-y-1">
-        <h2 className="astryx-heading-2 text-ink">Company files</h2>
+        <h2 className="astryx-heading-2 text-ink">Add the files your assistant reads</h2>
         <p className="astryx-supporting">
-          Drop PDFs, CSV sheets or text files below. Their text is read and stored on this device. Tap <strong className="font-medium text-ink">Confidential</strong> on any file to keep it strictly on this device.
+          PDF, CSV, TXT and Markdown are read in this browser and stay here. Mark a file <strong className="font-medium text-ink">Confidential</strong> to keep it off the cloud.
         </p>
       </div>
 

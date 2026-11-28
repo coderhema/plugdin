@@ -20,6 +20,7 @@ import {
   UsersIcon,
 } from '../components/Icons';
 import { FilesPanel } from '../components/SinglePage/FilesPanel';
+import { scrollToAnchor, takePanelIntent } from '../state/panelIntent';
 import { McpPanel } from '../components/SinglePage/McpPanel';
 import { RulesPanel } from '../components/SinglePage/RulesPanel';
 import { TeamPanel } from '../components/SinglePage/TeamPanel';
@@ -73,6 +74,17 @@ export function WorkspacePage() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [mobileNavOpen]);
 
+  // The setup page footer can ask for a panel; open it as soon as the workspace exists.
+  useEffect(() => {
+    if (!workspaceReady) return;
+    const intent = takePanelIntent();
+    if (!intent) return;
+    setSideTab(intent.panel);
+    setActiveView(intent.panel);
+    setInspectorOpen(true);
+    if (intent.anchor) scrollToAnchor(intent.anchor);
+  }, [workspaceReady]);
+
   // Entry page: clean chat-only UI to set up the business and custom assistant
   if (!workspaceReady) {
     return <EntrySetupPage />;
@@ -91,11 +103,12 @@ export function WorkspacePage() {
     setMobileNavOpen(false);
   };
 
-  const selectPanel = (tab: SidePanelTab) => {
+  const selectPanel = (tab: SidePanelTab, anchor?: string) => {
     setSideTab(tab);
     setActiveView(tab);
     setInspectorOpen(true);
     setMobileNavOpen(false);
+    if (anchor) scrollToAnchor(anchor);
   };
 
   const handleNewChat = () => {
@@ -482,6 +495,7 @@ export function WorkspacePage() {
             onToggleInspector={() => setInspectorOpen((v) => !v)}
             queuedMentionDocId={queuedMentionDocId}
             onConsumeQueuedMention={() => setQueuedMentionDocId(null)}
+            onOpenPanel={selectPanel}
           />
         </section>
 

@@ -263,7 +263,7 @@
 .astryx-supporting {
   font-family: var(--font-sans);
   font-size: var(--astryx-text-supporting-size);
-  line-height: 1.45;
+  line-height: 1.55;
   color: var(--astryx-text-secondary);
 }
 

@@ -77,9 +77,9 @@ export function RulesPanel() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h2 className="astryx-heading-2 text-ink">Rules &amp; assistant</h2>
+        <h2 className="astryx-heading-2 text-ink">Say how your assistant answers</h2>
         <p className="astryx-supporting">
-          Set privacy rules and how your assistant writes. Changes take effect immediately.
+          Choose where questions run and how it writes. Changes apply to your next question.
         </p>
       </div>
 

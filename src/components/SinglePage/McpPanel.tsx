@@ -29,13 +29,10 @@ function formatResultKey(key: string): string {
 
 export function McpPanel() {
   const ai = useAi();
-  const { assistant, apiKeys, setApiKeys, customTools, showToast, documents, policy } = useAppStore();
+  const { assistant, customTools, showToast, documents, policy } = useAppStore();
   const exportBlocked = exportBlockedReason(policy);
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [newKeyName, setNewKeyName] = useState('');
-  const [createdSecret, setCreatedSecret] = useState<string | null>(null);
-  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
 
   const [selectedTool, setSelectedTool] = useState(customTools[0]?.name ?? '');
   const activeTool = customTools.find((t) => t.name === selectedTool) ?? customTools[0];
@@ -133,30 +130,6 @@ export function McpPanel() {
     }
   };
 
-  const handleCreateKey = (e: FormEvent) => {
-    e.preventDefault();
-    if (!newKeyName.trim()) return;
-    const rand =
-      Math.random().toString(16).slice(2, 10) + Math.random().toString(16).slice(2, 10);
-    const full = `pgd_live_${rand}`;
-    setApiKeys((prev) => [
-      {
-        id: `key-${Date.now()}`,
-        name: newKeyName.trim(),
-        prefix: 'pgd_live_',
-        last4: rand.slice(-4),
-        createdAt: new Date().toISOString(),
-        lastUsedAt: null,
-        scopes: ['knowledge:read', 'tools:run'],
-        revoked: false,
-      },
-      ...prev,
-    ]);
-    setCreatedSecret(full);
-    setNewKeyName('');
-    showToast({ message: 'Created new access key.' });
-  };
-
   const resultEntries =
     toolResult && toolResult.output && typeof toolResult.output === 'object' && !Array.isArray(toolResult.output)
       ? Object.entries(toolResult.output as Record<string, unknown>)
@@ -165,9 +138,9 @@ export function McpPanel() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h2 className="astryx-heading-2 text-ink">Connect apps (MCP)</h2>
+        <h2 className="astryx-heading-2 text-ink">Use <span translate="no">{assistant.name}</span> in your other apps</h2>
         <p className="astryx-supporting">
-          Use <span translate="no">{assistant.name}</span> inside your desktop apps or scripts. Every call still obeys your Confidential file rules.
+          Connect Claude Desktop, Cursor or VS Code to your files. Confidential files are never included.
         </p>
       </div>
 
@@ -178,8 +151,7 @@ export function McpPanel() {
         </h3>
         <div className="rounded-xl border border-hairline bg-subtle/70 p-3">
           <p className="text-xs text-muted leading-relaxed">
-            A hosted link with its own access keys is not live yet. Until then, use step 4: download the local server and
-            connect Claude Desktop, Cursor or VS Code to it. It works today.
+            A hosted link isn’t live yet. Step 4 works today.
           </p>
         </div>
       </section>
@@ -191,7 +163,7 @@ export function McpPanel() {
         noValidate
       >
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="text-sm font-semibold text-ink">2. Test a live tool</h3>
+          <h3 className="text-sm font-semibold text-ink">2. Try a tool here</h3>
           <button
             type="button"
             onClick={() => {
@@ -386,112 +358,26 @@ export function McpPanel() {
         )}
       </form>
 
-      {/* Step 3: Access Keys */}
+      {/* Step 3: Access keys (not live yet) */}
       <section aria-labelledby="mcp-keys-heading" className="space-y-3 pt-5 border-t border-hairline">
-        <div className="space-y-0.5">
-          <h3 id="mcp-keys-heading" className="text-sm font-semibold text-ink">
-            3. Access keys
-          </h3>
-          <p className="text-xs text-muted">Create one key per app so you can revoke it anytime.</p>
+        <h3 id="mcp-keys-heading" className="text-sm font-semibold text-ink">
+          3. Access keys: coming soon
+        </h3>
+        <div className="rounded-xl border border-hairline bg-subtle/70 p-3">
+          <p className="text-xs text-muted leading-relaxed">
+            Keys belong to the hosted link in step 1, which isn’t live yet. The local server in step 4 needs none.
+          </p>
         </div>
-
-        <form onSubmit={handleCreateKey} className="relative flex gap-1.5">
-          <label htmlFor="sp-new-key" className="sr-only">
-            New access key name
-          </label>
-          <input
-            id="sp-new-key"
-            name="keyName"
-            type="text"
-            spellCheck={false}
-            value={newKeyName}
-            onChange={(e) => setNewKeyName(e.target.value)}
-            placeholder="e.g. Lagos dispatch laptop…"
-            className="inset-well flex-1 min-w-0 min-h-[38px] px-3 text-xs placeholder:text-smoke"
-          />
-          <button type="submit" className="btn-secondary min-h-[38px] py-1 px-3 text-xs shrink-0">
-            Create key
-          </button>
-        </form>
-
-        {createdSecret && (
-          <div role="status" className="rounded-xl border border-edge bg-subtle p-3 space-y-2">
-            <p className="text-xs font-medium text-ink">Copy now — shown once for safety:</p>
-            <div className="flex items-center gap-2">
-              <code translate="no" className="text-[11px] font-mono text-ink break-all flex-1">
-                {createdSecret}
-              </code>
-              <button
-                type="button"
-                onClick={() => void copyText('secret', createdSecret, 'Copied access key.')}
-                className="btn-primary min-h-[32px] py-1 px-2.5 text-xs shrink-0"
-              >
-                {copiedId === 'secret' ? 'Copied' : 'Copy'}
-              </button>
-            </div>
-          </div>
-        )}
-
-        <ul className="divide-y divide-hairline border-t border-hairline">
-          {apiKeys.map((k) => (
-            <li
-              key={k.id}
-              className={`py-2.5 flex items-center justify-between gap-2 ${k.revoked ? 'opacity-50' : ''}`}
-            >
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-ink truncate">
-                  {k.name} {k.revoked ? '(Revoked)' : ''}
-                </p>
-                <p className="text-[11px] font-mono text-smoke tabular-nums" translate="no">
-                  {k.prefix}••••{k.last4}
-                </p>
-              </div>
-              {!k.revoked &&
-                (confirmRevokeId === k.id ? (
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setApiKeys((prev) =>
-                          prev.map((item) => (item.id === k.id ? { ...item, revoked: true } : item))
-                        );
-                        setConfirmRevokeId(null);
-                        showToast({ message: `Revoked ${k.name}.` });
-                      }}
-                      className="btn-press min-h-[30px] px-2.5 rounded-lg border border-danger/40 bg-ember-hush text-danger text-xs font-medium cursor-pointer"
-                    >
-                      Revoke
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmRevokeId(null)}
-                      className="btn-press min-h-[30px] px-2 rounded-lg border border-hairline bg-surface text-xs text-muted cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmRevokeId(k.id)}
-                    className="btn-press min-h-[32px] px-2 rounded-lg text-xs text-muted hover:text-danger bg-transparent border-0 cursor-pointer shrink-0"
-                  >
-                    Revoke
-                  </button>
-                ))}
-            </li>
-          ))}
-        </ul>
       </section>
 
       {/* Step 4: Local server download */}
-      <section aria-labelledby="mcp-local-heading" className="space-y-3 pt-5 border-t border-hairline">
+      <section id="mcp-local" aria-labelledby="mcp-local-heading" className="space-y-3 pt-5 border-t border-hairline">
         <div className="space-y-0.5">
           <h3 id="mcp-local-heading" className="text-sm font-semibold text-ink">
-            4. Run it on your own computer
+            4. Download the local server
           </h3>
           <p className="text-xs text-muted leading-relaxed">
-            Works today, no account needed. Download a small server and your files, then point any MCP app at it. Confidential files are never included.
+            One zip, no sign-in. Your MCP app talks to it on your own computer.
           </p>
         </div>
         <button
@@ -515,7 +401,7 @@ export function McpPanel() {
           </p>
         ) : (
           <p className="text-xs text-muted leading-relaxed">
-            Needs Node.js 18 or newer. The zip has a README and ready-made setup files for Claude Desktop, Cursor and VS Code.
+            Needs Node.js 18 or newer. Includes setup files for Claude Desktop, Cursor and VS Code.
           </p>
         )}
       </section>

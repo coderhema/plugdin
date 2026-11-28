@@ -18,7 +18,9 @@ import {
   SunIcon,
   TableIcon,
 } from './Icons';
+import { SiteFooter } from './SiteFooter';
 import { Toast } from './Toast';
+import { setPanelIntent, type PanelId } from '../state/panelIntent';
 
 interface SetupDraft {
   companyName: string;
@@ -253,7 +255,7 @@ export function EntrySetupPage() {
         {
           id: `sa-${Date.now() + 1}`,
           role: 'assistant',
-          text: 'Hello! Welcome to Plugdin. Tell me your business name and what you’d like to call your assistant — and feel free to drop any files right into the box below.',
+          text: 'Hi. Tell me your business name and what to call your assistant. You can drop files in the box below.',
           showBlueprint: false,
         },
       ]);
@@ -289,13 +291,13 @@ export function EntrySetupPage() {
             : ''
       }. Review the setup below, drop more files anytime, or launch your workspace.`;
     } else if (next.companyName && !next.assistantName) {
-      replyText = `Got it — ${next.companyName} is set up. What custom name would you like to give your assistant (for example, Tola, Zara, or Ada)?`;
+      replyText = `Got it, ${next.companyName}. What should your assistant be called? For example Tola, Zara or Ada.`;
     } else if (!next.companyName && next.assistantName) {
-      replyText = `Nice — we’ll call your assistant ${next.assistantName}. What is your business name?`;
+      replyText = `${next.assistantName} it is. What’s your business name?`;
     } else {
       replyText = `I’ve queued your ${
         attachedNow.length === 1 ? 'file' : 'files'
-      }. Tell me your business name and what you’d like to call your assistant so I can open your workspace.`;
+      }. Tell me your business name and what to call your assistant, and I’ll open your workspace.`;
     }
 
     const botMsg: SetupMessage = {
@@ -337,6 +339,11 @@ export function EntrySetupPage() {
       useSampleData: true,
       avatarSeed: draft.avatarSeed,
     });
+  };
+
+  const openDemoAt = (panel: PanelId, anchor?: string) => {
+    setPanelIntent({ panel, anchor });
+    handleSkipDemo();
   };
 
   const composerElement = (
@@ -489,8 +496,8 @@ export function EntrySetupPage() {
 
         {/* Chat-Only Setup Workspace */}
         {isZeroState ? (
-          <main className="relative flex-1 sm:overflow-y-auto px-4 sm:px-6 py-8 flex flex-col justify-center">
-            <div className="max-w-[660px] w-full mx-auto space-y-6">
+          <main className="relative flex-1 sm:overflow-y-auto px-4 sm:px-6 py-8 flex flex-col">
+            <div className="max-w-[660px] w-full mx-auto space-y-7 my-auto">
               <div className="text-center space-y-3">
                 <div className="flex flex-col items-center gap-2">
                   <button
@@ -516,11 +523,9 @@ export function EntrySetupPage() {
                   </button>
                 </div>
                 <div className="space-y-1.5">
-                  <h1 className="allo-display text-ink">
-                    Set up your business on <span translate="no">Plugdin</span>
-                  </h1>
-                  <p className="text-sm text-muted max-w-[54ch] mx-auto leading-relaxed">
-                    Tell us your business name, pick a custom name for your assistant, and drop any rate cards, guides, or sheets to get started.
+                  <h1 className="allo-display text-ink">Your team keeps asking where things are</h1>
+                  <p className="text-sm text-muted max-w-[60ch] mx-auto leading-relaxed">
+                    <span translate="no">Plugdin</span> answers from your own files. Name your business and your assistant, then add your price lists and guides.
                   </p>
                 </div>
               </div>
@@ -545,7 +550,25 @@ export function EntrySetupPage() {
                   </button>
                 ))}
               </div>
+              <p className="text-xs text-smoke text-center leading-relaxed max-w-[60ch] mx-auto">
+                Files are read and kept in this browser. Confidential ones never go to the cloud.
+              </p>
             </div>
+            <SiteFooter
+              product={[
+                {
+                  label: 'Set up your business',
+                  onClick: () => {
+                    document.querySelector<HTMLTextAreaElement>('main textarea')?.focus();
+                    window.scrollTo({ top: 0 });
+                  },
+                },
+                { label: 'Open the Okafor demo', onClick: handleSkipDemo },
+              ]}
+              developers={[
+                { label: 'Local MCP server (demo)', onClick: () => openDemoAt('mcp', 'mcp-local') },
+              ]}
+            />
           </main>
         ) : (
           <>

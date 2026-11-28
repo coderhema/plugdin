@@ -8,6 +8,7 @@ import { DeviceAndOfflineBanners, RouteInterruptCards } from './ChatBanners';
 import { ChatMessage } from './ChatMessage';
 import { Composer } from './Composer';
 import { ShuffleIcon, SidebarIcon } from './Icons';
+import { SiteFooter } from './SiteFooter';
 import { WhyHereDrawer } from './WhyHereDrawer';
 
 interface PendingCloudJob {
@@ -22,6 +23,7 @@ interface ChatWorkspaceProps {
   onToggleInspector: () => void;
   queuedMentionDocId?: string | null;
   onConsumeQueuedMention?: () => void;
+  onOpenPanel?: (tab: 'files' | 'rules' | 'mcp' | 'team', anchor?: string) => void;
 }
 
 const FREIGHT_STARTER_PROMPTS: { label: string; route: string; question: string }[] = [
@@ -59,6 +61,7 @@ export function ChatWorkspace({
   onToggleInspector,
   queuedMentionDocId,
   onConsumeQueuedMention,
+  onOpenPanel,
 }: ChatWorkspaceProps) {
   const ai = useAi();
   const {
@@ -411,8 +414,8 @@ export function ChatWorkspace({
 
       {/* Zero-State: Astryx AI Chat Landing Template */}
       {isZeroState ? (
-        <div className="relative flex-1 sm:overflow-y-auto px-4 sm:px-6 py-8 flex flex-col justify-center">
-          <div className="max-w-[660px] w-full mx-auto space-y-6">
+        <div className="relative flex-1 sm:overflow-y-auto px-4 sm:px-6 py-8 flex flex-col">
+          <div className="max-w-[660px] w-full mx-auto space-y-7 my-auto">
             <DeviceAndOfflineBanners
               deviceStatus={deviceStatus}
               downloadingPct={downloadingPct}
@@ -446,11 +449,11 @@ export function ChatWorkspace({
               </div>
               <div className="space-y-1.5">
                 <h1 className="astryx-display text-ink">
-                  Ask <span translate="no">{assistant.name}</span> anything from your files
+                  Ask <span translate="no">{assistant.name}</span> about your files
                 </h1>
-                <p className="text-sm text-muted max-w-[54ch] mx-auto leading-relaxed">
-                  {assistant.name} answers from {assistant.companyName}’s files — type{' '}
-                  <span className="font-mono text-ink">@</span> to target specific files. {policySummary}.
+                <p className="text-sm text-muted max-w-[60ch] mx-auto leading-relaxed">
+                  {assistant.name} reads {assistant.companyName}’s files and shows where each answer came from. Type{' '}
+                  <span className="font-mono text-ink">@</span> to pick one file. {policySummary}.
                 </p>
               </div>
             </div>
@@ -491,6 +494,15 @@ export function ChatWorkspace({
               ))}
             </div>
           </div>
+          <SiteFooter
+            product={[
+              { label: 'Ask', onClick: () => document.querySelector<HTMLTextAreaElement>('textarea')?.focus() },
+              { label: 'Files', onClick: () => onOpenPanel?.('files') },
+              { label: 'Rules', onClick: () => onOpenPanel?.('rules') },
+              { label: 'MCP', onClick: () => onOpenPanel?.('mcp') },
+            ]}
+            developers={[{ label: 'Local MCP server', onClick: () => onOpenPanel?.('mcp', 'mcp-local') }]}
+          />
         </div>
       ) : (
         /* Active State: Astryx AI Chat Conversation Template */
