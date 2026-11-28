@@ -21,7 +21,7 @@ Built for the Firebase Hybrid AI Hackathon 2026. Chrome web app: React + TypeScr
   - `InferenceMode.PREFER_ON_DEVICE` with a cloud model, used only when the policy, Private mode and file labels all allow a silent fallback;
   - `ONLY_ON_DEVICE` otherwise;
   - `ONLY_IN_CLOUD` for jobs the router sent to the cloud after consent.
-- App Check is initialised with `ReCaptchaEnterpriseProvider` before the first model call.
+- App Check is initialised with `ReCaptchaEnterpriseProvider` before the first model call when a site key (or a localhost debug token) is set. With neither, App Check is skipped and calls go out unattested, which only works while the project does not enforce App Check. Set a key before you submit: the hackathon requires App Check.
 - On-device inference needs desktop Chrome 139+ (or a Chromebook Plus) with Gemini Nano available. On a phone the device status shows "unavailable" and non-Confidential jobs go to the cloud after you agree.
 
 ## Run it
@@ -61,7 +61,7 @@ npx firebase-tools deploy --only hosting
 
 ## What is real and what is not yet
 
-Real: file reading and storage on device, BM25 retrieval, routing and the Confidential/Private/device-only rules, Firebase AI Logic hybrid calls and App Check wiring, per-answer origin badge, offline app shell.
+Real: file reading and storage on device, BM25 retrieval, routing and the Confidential/Private/device-only rules, Firebase AI Logic hybrid calls (verified live against a real project on localhost: cloud answer, SDK-reported origin badge, citations) and App Check wiring (not yet verified against an enforced project), per-answer origin badge, offline app shell.
 
 Not yet: Excel and Word files (the UI says so and suggests CSV or PDF), scanned PDFs (no OCR), Drive/Email/Website connectors (shown as previews), team accounts and API keys (the Team, API key and MCP screens are interface mock-ups), webhook tools (the test console does not call your URL).
 

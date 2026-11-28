@@ -51,16 +51,20 @@ export class FirebaseBackend implements ModelBackend {
             projectId: this.cfg.projectId,
             appId: this.cfg.appId,
           });
-        // Debug tokens are for local development only. A token baked into a deployed bundle would be public.
+        // App Check is optional. Without a reCAPTCHA site key (and no debug token) it is skipped and calls go
+        // out unattested. That only works while the Firebase project does not enforce App Check.
         const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+        // Debug tokens are for local development only. A token baked into a deployed bundle would be public.
         if (this.cfg.appCheckDebugToken && local) {
           window.FIREBASE_APPCHECK_DEBUG_TOKEN =
             this.cfg.appCheckDebugToken === 'true' ? true : this.cfg.appCheckDebugToken;
         }
-        checkMod.initializeAppCheck(app, {
-          provider: new checkMod.ReCaptchaEnterpriseProvider(this.cfg.recaptchaSiteKey || 'debug-only'),
-          isTokenAutoRefreshEnabled: true,
-        });
+        if (this.cfg.recaptchaSiteKey || (this.cfg.appCheckDebugToken && local)) {
+          checkMod.initializeAppCheck(app, {
+            provider: new checkMod.ReCaptchaEnterpriseProvider(this.cfg.recaptchaSiteKey || 'debug-only'),
+            isTokenAutoRefreshEnabled: true,
+          });
+        }
         const fb = ai.getAI(app, { backend: new ai.GoogleAIBackend() });
         const inCloudParams = { model: this.cfg.cloudModel, generationConfig: { temperature: 0.2 } };
         return {
@@ -138,16 +142,28 @@ export class FirebaseBackend implements ModelBackend {
   }
 }
 
-function friendly(err: unknown): Error {
+/** Turn what the real SDK throws into one honest sentence for the person using the app. */
+export function friendly(err: unknown): Error {
   const msg = err instanceof Error ? err.message : String(err);
-  if (/app.?check|appcheck|403|permission|PERMISSION_DENIED/i.test(msg)) {
-    return new Error('Firebase rejected the request. Check that App Check is set up for this site (see the README), then try again.');
+  if (/USER_PROJECT_DENIED|SERVICE_DISABLED|has not been used in project|serviceusage|generativelanguage/i.test(msg)) {
+    return new Error(
+      'Firebase AI Logic is not switched on for this project yet. In the Firebase console open Build > AI Logic, press Get started, and choose the Gemini Developer API. Then try again in a minute.'
+    );
+  }
+  if (/api.?key.*(not valid|invalid|expired)|API_KEY_INVALID|API_KEY_SERVICE_BLOCKED|referer|referrer/i.test(msg)) {
+    return new Error('Google rejected the web API key. Check it is the key of this Firebase web app and, if you restricted it, that this address and the Firebase AI Logic API are allowed.');
+  }
+  if (/app.?check|appcheck/i.test(msg)) {
+    return new Error('Firebase rejected the request because App Check is enforced but this site has no valid token. Add the reCAPTCHA site key (see the README), or turn enforcement off while testing.');
   }
   if (/quota|429|RESOURCE_EXHAUSTED/i.test(msg)) {
     return new Error('The cloud model is at its free-tier limit. Wait a minute and try again, or narrow the question so it runs on this device.');
   }
-  if (/network|fetch|offline|Failed to fetch/i.test(msg)) {
+  if (/network|fetch.*fail|offline|Failed to fetch/i.test(msg) && !/\[\d{3}\]/.test(msg)) {
     return new Error('Could not reach the cloud model. Check your connection, or narrow the question so it runs on this device.');
+  }
+  if (/permission|403|PERMISSION_DENIED/i.test(msg)) {
+    return new Error(`Firebase refused the request (403). ${msg.replace(/^.*?\]:?\s*/, '').slice(0, 160)}`);
   }
   return new Error(`The model could not answer. ${msg.slice(0, 160)}`);
 }

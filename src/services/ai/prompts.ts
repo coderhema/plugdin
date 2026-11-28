@@ -3,7 +3,7 @@ import type { Passage } from '../knowledge/types';
 
 const TONE: Record<AssistantProfile['tone'], string> = {
   plain: 'Plain, short sentences. No jargon.',
-  formal: 'Formal and precise. Cite the file for each fact.',
+  formal: 'Formal and precise. Cite each fact with its passage number.',
   warm: 'Warm and friendly, still brief.',
 };
 
@@ -15,7 +15,7 @@ export function systemInstruction(a: AssistantProfile): string {
   if (a.alwaysDo.length) lines.push(`Always:\n${a.alwaysDo.map((r) => `- ${r}`).join('\n')}`);
   if (a.neverDo.length) lines.push(`Never:\n${a.neverDo.map((r) => `- ${r}`).join('\n')}`);
   lines.push(
-    'Answer only from the numbered passages you are given. Cite each passage you used like [1] or [2] right after the fact it supports.',
+    'Answer only from the numbered passages you are given. Cite each passage you used like [1] or [2] right after the fact it supports. Use only those [n] markers to cite: do not write file names, page numbers or the word Source in the answer, the app shows them.',
     `If the passages do not contain the answer, reply exactly: ${a.unknownReply}`,
     'Do not use outside knowledge. Do not invent numbers. Keep the answer under 120 words unless asked for more.'
   );

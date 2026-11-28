@@ -20,7 +20,8 @@ export function readFirebaseConfig(): FirebaseConfig | null {
     appCheckDebugToken: env.VITE_APPCHECK_DEBUG_TOKEN ?? '',
     cloudModel: env.VITE_CLOUD_MODEL || 'gemini-3.5-flash-lite',
   };
-  const complete = cfg.apiKey && cfg.projectId && cfg.appId && (cfg.recaptchaSiteKey || cfg.appCheckDebugToken);
+  // App Check is optional here: without a site key the app still runs, just without attestation.
+  const complete = cfg.apiKey && cfg.projectId && cfg.appId;
   return complete ? cfg : null;
 }
 
