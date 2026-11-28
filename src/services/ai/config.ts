@@ -8,17 +8,17 @@ export interface FirebaseConfig {
   cloudModel: string;
 }
 
-const env = import.meta.env as Record<string, string | undefined>;
-
 export function readFirebaseConfig(): FirebaseConfig | null {
+  // Static `import.meta.env.X` reads on purpose: the bundler can then drop the debug token from production builds.
   const cfg = {
-    apiKey: env.VITE_FIREBASE_API_KEY ?? '',
-    authDomain: env.VITE_FIREBASE_AUTH_DOMAIN ?? '',
-    projectId: env.VITE_FIREBASE_PROJECT_ID ?? '',
-    appId: env.VITE_FIREBASE_APP_ID ?? '',
-    recaptchaSiteKey: env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY ?? '',
-    appCheckDebugToken: env.VITE_APPCHECK_DEBUG_TOKEN ?? '',
-    cloudModel: env.VITE_CLOUD_MODEL || 'gemini-3.5-flash-lite',
+    apiKey: import.meta.env.VITE_FIREBASE_API_KEY ?? '',
+    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? '',
+    projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID ?? '',
+    appId: import.meta.env.VITE_FIREBASE_APP_ID ?? '',
+    recaptchaSiteKey: import.meta.env.VITE_RECAPTCHA_ENTERPRISE_SITE_KEY ?? '',
+    // A debug token must never ship in a deployed bundle: it is only read by the dev server.
+    appCheckDebugToken: import.meta.env.DEV ? (import.meta.env.VITE_APPCHECK_DEBUG_TOKEN ?? '') : '',
+    cloudModel: import.meta.env.VITE_CLOUD_MODEL || 'gemini-3.5-flash-lite',
   };
   // App Check is optional here: without a site key the app still runs, just without attestation.
   const complete = cfg.apiKey && cfg.projectId && cfg.appId;

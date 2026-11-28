@@ -8,7 +8,10 @@ describe('friendly()', () => {
     expect(e.message).not.toMatch(/App Check/);
   });
   it('still names App Check when that is the cause', () => {
-    expect(friendly(new Error('[403] App Check token invalid')).message).toMatch(/App Check is enforced/);
+    expect(friendly(new Error('[403] App Check token invalid')).message).toMatch(/register the web app with reCAPTCHA Enterprise/);
+  });
+  it('maps the real 401 for an unregistered App Check token', () => {
+    expect(friendly(new Error('[401] Firebase App Check token is invalid.')).message).toMatch(/App Check could not vouch/);
   });
   it('handles quota and network', () => {
     expect(friendly(new Error('[429] RESOURCE_EXHAUSTED')).message).toMatch(/free-tier/);

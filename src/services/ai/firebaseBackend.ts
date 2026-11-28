@@ -153,8 +153,10 @@ export function friendly(err: unknown): Error {
   if (/api.?key.*(not valid|invalid|expired)|API_KEY_INVALID|API_KEY_SERVICE_BLOCKED|referer|referrer/i.test(msg)) {
     return new Error('Google rejected the web API key. Check it is the key of this Firebase web app and, if you restricted it, that this address and the Firebase AI Logic API are allowed.');
   }
-  if (/app.?check|appcheck/i.test(msg)) {
-    return new Error('Firebase rejected the request because App Check is enforced but this site has no valid token. Add the reCAPTCHA site key (see the README), or turn enforcement off while testing.');
+  if (/app.?check|appcheck|token is invalid|UNAUTHENTICATED/i.test(msg)) {
+    return new Error(
+      'App Check could not vouch for this site. In the Firebase console open App Check > Apps, register the web app with reCAPTCHA Enterprise and your site key, and make sure this domain is allowed on the key. On localhost, register the debug token too.'
+    );
   }
   if (/quota|429|RESOURCE_EXHAUSTED/i.test(msg)) {
     return new Error('The cloud model is at its free-tier limit. Wait a minute and try again, or narrow the question so it runs on this device.');

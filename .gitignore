@@ -12,5 +12,4 @@ coverage/
 .aistudio/
 # Firebase CLI state
 .firebase/
-.firebaserc
 firebase-debug.log
