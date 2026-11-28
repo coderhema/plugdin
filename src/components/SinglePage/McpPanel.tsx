@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react';
-import { MCP_CLIENT_CONFIGS, MCP_ENDPOINT } from '../../mock/developer';
 import { useAi } from '../../services/ai/AiProvider';
 import type { Origin } from '../../services/ai/types';
 import { useAppStore } from '../../state/AppStore';
@@ -33,8 +32,6 @@ export function McpPanel() {
   const { assistant, apiKeys, setApiKeys, customTools, showToast, documents, policy } = useAppStore();
   const exportBlocked = exportBlockedReason(policy);
 
-  const [activeClient, setActiveClient] = useState(MCP_CLIENT_CONFIGS[0].id);
-  const [showSnippet, setShowSnippet] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [newKeyName, setNewKeyName] = useState('');
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
@@ -61,7 +58,6 @@ export function McpPanel() {
     durationMs: number;
   } | null>(null);
 
-  const cfg = MCP_CLIENT_CONFIGS.find((c) => c.id === activeClient) ?? MCP_CLIENT_CONFIGS[0];
 
   const copyText = async (id: string, text: string, notice?: string) => {
     try {
@@ -171,93 +167,21 @@ export function McpPanel() {
       <div className="space-y-1">
         <h2 className="astryx-heading-2 text-ink">Connect apps (MCP)</h2>
         <p className="astryx-supporting">
-          Use <span translate="no">{assistant.name}</span> inside your desktop apps or scripts in two steps. Every call still obeys your Confidential file rules.
+          Use <span translate="no">{assistant.name}</span> inside your desktop apps or scripts. Every call still obeys your Confidential file rules.
         </p>
       </div>
 
-      {/* Step 1: Guided No-Code App Setup */}
+      {/* Step 1: Hosted MCP (not live yet) */}
       <section aria-labelledby="mcp-step-1" className="space-y-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 id="mcp-step-1" className="text-sm font-semibold text-ink">
-            1. Pick your app &amp; copy setup
-          </h3>
-          <button
-            type="button"
-            onClick={() => setShowSnippet((s) => !s)}
-            className="btn-press text-xs link-inline bg-transparent border-0 cursor-pointer"
-          >
-            {showSnippet ? 'Hide JSON' : 'Preview JSON'}
-          </button>
-        </div>
-
-        <div
-          role="tablist"
-          aria-label="Choose MCP app"
-          className="grid grid-cols-2 gap-1.5"
-        >
-          {MCP_CLIENT_CONFIGS.map((item) => {
-            const active = item.id === cfg.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveClient(item.id)}
-                className={`btn-press min-h-[38px] px-3 rounded-xl border text-left text-xs cursor-pointer ${
-                  active
-                    ? 'bg-accent text-accent-ink border-accent font-semibold'
-                    : 'bg-surface text-ink border-hairline hover:bg-subtle font-medium'
-                }`}
-              >
-                <span className="block truncate">{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="rounded-xl border border-hairline bg-subtle/70 p-3 space-y-2.5">
+        <h3 id="mcp-step-1" className="text-sm font-semibold text-ink">
+          1. Hosted MCP: coming soon
+        </h3>
+        <div className="rounded-xl border border-hairline bg-subtle/70 p-3">
           <p className="text-xs text-muted leading-relaxed">
-            Paste into{' '}
-            <code className="font-mono text-ink" translate="no">
-              {cfg.fileHint}
-            </code>{' '}
-            and restart {cfg.label}.
+            A hosted link with its own access keys is not live yet. Until then, use step 4: download the local server and
+            connect Claude Desktop, Cursor or VS Code to it. It works today.
           </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                void copyText(cfg.id, cfg.snippet, `Copied ${cfg.label} setup config.`)
-              }
-              className="btn-primary flex-1 min-h-[38px] text-xs"
-            >
-              {copiedId === cfg.id ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
-              <span>{copiedId === cfg.id ? 'Copied setup' : `Copy ${cfg.label} setup`}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void copyText('endpoint', MCP_ENDPOINT, 'Copied MCP URL.')}
-              className="btn-secondary min-h-[38px] px-3 text-xs shrink-0"
-            >
-              {copiedId === 'endpoint' ? 'Copied URL' : 'Copy URL'}
-            </button>
-          </div>
         </div>
-
-        {showSnippet && (
-          <div className="rounded-xl border border-hairline bg-subtle overflow-hidden">
-            <div className="px-3 py-2 border-b border-hairline bg-surface text-[11px] font-mono text-muted truncate">
-              {MCP_ENDPOINT}
-            </div>
-            <pre
-              translate="no"
-              className="p-3 font-mono text-[11px] text-ink overflow-x-auto leading-relaxed"
-            >
-              {cfg.snippet}
-            </pre>
-          </div>
-        )}
       </section>
 
       {/* Step 2: Visual No-Code Tool Tester */}
