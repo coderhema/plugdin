@@ -75,3 +75,13 @@ src/__tests__/            vitest
 ```
 
 Licence: Apache-2.0 (see LICENSE).
+
+## Local MCP server download
+
+The MCP panel's last section downloads `plugdin-mcp-<company>.zip`: a zero-dependency Node 18+ stdio MCP server
+(`src/mcp/server.mjs`), the workspace's passages and rules as `knowledge.json`, a README, and setup files for
+Claude Desktop, Cursor and VS Code. Tools: `get_rules`, `list_files`, `search_knowledge`, `read_file`, plus any
+knowledge-handler custom tools. Confidential files are never written to the bundle (an MCP app sends tool output to
+its own, usually cloud, model); `PLUGDIN_MAX_SENSITIVITY=open` limits it to Open files. A device-only policy disables the
+download. Tests (`npm test`) build the bundle, check it is a valid zip with no Confidential text, and drive the
+extracted server over stdio.

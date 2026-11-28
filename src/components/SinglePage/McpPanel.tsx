@@ -6,6 +6,7 @@ import { useAppStore } from '../../state/AppStore';
 import { formatDuration } from '../../utils/format';
 import { CheckIcon, CopyIcon } from '../Icons';
 import { OriginBadge } from '../OriginBadge';
+import { downloadBundle, exportBlockedReason } from '../../mcp/buildBundle';
 
 const TOOL_LABELS: Record<string, { title: string; subtitle: string }> = {
   calculate_lane_quote: {
@@ -29,7 +30,8 @@ function formatResultKey(key: string): string {
 
 export function McpPanel() {
   const ai = useAi();
-  const { assistant, apiKeys, setApiKeys, customTools, showToast } = useAppStore();
+  const { assistant, apiKeys, setApiKeys, customTools, showToast, documents, policy } = useAppStore();
+  const exportBlocked = exportBlockedReason(policy);
 
   const [activeClient, setActiveClient] = useState(MCP_CLIENT_CONFIGS[0].id);
   const [showSnippet, setShowSnippet] = useState(false);
@@ -556,6 +558,42 @@ export function McpPanel() {
             </li>
           ))}
         </ul>
+      </section>
+
+      {/* Step 4: Local server download */}
+      <section aria-labelledby="mcp-local-heading" className="space-y-3 pt-5 border-t border-hairline">
+        <div className="space-y-0.5">
+          <h3 id="mcp-local-heading" className="text-sm font-semibold text-ink">
+            4. Run it on your own computer
+          </h3>
+          <p className="text-xs text-muted leading-relaxed">
+            Works today, no account needed. Download a small server and your files, then point any MCP app at it. Confidential files are never included.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={exportBlocked !== null}
+          onClick={() => {
+            const sum = downloadBundle({ assistant, documents, policy, customTools });
+            showToast({
+              message: `Downloaded ${sum.zipName}: ${sum.files} file${sum.files === 1 ? '' : 's'}${
+                sum.withheldConfidential ? `, ${sum.withheldConfidential} Confidential withheld` : ''
+              }.`,
+            });
+          }}
+          className="btn-primary w-full min-h-[38px] text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          <span>Download local MCP server (.zip)</span>
+        </button>
+        {exportBlocked ? (
+          <p role="status" className="text-xs text-muted leading-relaxed">
+            {exportBlocked}
+          </p>
+        ) : (
+          <p className="text-xs text-muted leading-relaxed">
+            Needs Node.js 18 or newer. The zip has a README and ready-made setup files for Claude Desktop, Cursor and VS Code.
+          </p>
+        )}
       </section>
     </div>
   );
