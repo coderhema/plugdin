@@ -7,7 +7,7 @@ import { Avatar } from './Avatar';
 import { DeviceAndOfflineBanners, RouteInterruptCards } from './ChatBanners';
 import { ChatMessage } from './ChatMessage';
 import { Composer } from './Composer';
-import { ShuffleIcon, SidebarIcon } from './Icons';
+import { MessageIcon, ShuffleIcon, SidebarIcon } from './Icons';
 import { SiteFooter } from './SiteFooter';
 import { WhyHereDrawer } from './WhyHereDrawer';
 
@@ -463,19 +463,21 @@ export function ChatWorkspace({
             <div
               data-tour="starters"
               aria-label="Suggested questions"
-              className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1"
+              className="grid grid-cols-2 gap-2 pt-1"
             >
               {starterPrompts.map((item) => (
                 <button
                   key={item.label}
                   type="button"
+                  title={item.label}
                   onClick={() => void submitQuestion(item.question, [])}
-                  className="btn-press text-left px-4 py-3 rounded-2xl border border-hairline bg-subtle/70 hover:bg-subtle hover:border-edge cursor-pointer space-y-0.5"
+                  className="btn-press starter-chip min-w-0 overflow-hidden text-left cursor-pointer flex items-center gap-1.5 min-h-11 px-3 rounded-full border border-hairline bg-subtle/70 hover:bg-subtle hover:border-edge sm:block sm:min-h-0 sm:px-4 sm:py-3 sm:rounded-2xl sm:space-y-0.5"
                 >
-                  <span className="block text-sm font-medium text-ink leading-snug">
+                  <MessageIcon size={14} className="sm:hidden shrink-0 text-muted" />
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink leading-snug sm:block sm:overflow-visible sm:whitespace-normal sm:text-clip">
                     {item.label}
                   </span>
-                  <span className="block text-xs font-mono text-smoke">{item.route}</span>
+                  <span className="hidden sm:block text-xs font-mono text-smoke">{item.route}</span>
                 </button>
               ))}
             </div>

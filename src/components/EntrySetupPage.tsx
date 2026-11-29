@@ -8,6 +8,7 @@ import { Avatar, DEFAULT_PIXEL_AVATAR_SEED, generateRandomAvatarSeed } from './A
 import {
   ArrowRightIcon,
   ArrowUpIcon,
+  BuildingIcon,
   CheckIcon,
   CloseIcon,
   FileIcon,
@@ -530,19 +531,24 @@ export function EntrySetupPage() {
               <div
                 data-tour="starters"
                 aria-label="Quick business setup examples"
-                className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1"
+                className="grid grid-cols-2 gap-2 pt-1"
               >
                 {QUICK_STARTERS.map((item) => (
                   <button
                     key={item.title}
                     type="button"
+                    title={item.title}
                     onClick={() => handleSend(item.prompt)}
-                    className="btn-press text-left px-4 py-3 rounded-2xl border border-hairline bg-subtle/70 hover:bg-subtle hover:border-edge cursor-pointer space-y-0.5"
+                    className="btn-press starter-chip min-w-0 overflow-hidden text-left cursor-pointer flex items-center gap-1.5 min-h-11 px-3 rounded-full border border-hairline bg-subtle/70 hover:bg-subtle hover:border-edge sm:block sm:min-h-0 sm:px-4 sm:py-3 sm:rounded-2xl sm:space-y-0.5"
                   >
-                    <span className="block text-sm font-medium text-ink leading-snug">
+                    <BuildingIcon size={14} className="sm:hidden shrink-0 text-muted" />
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink leading-snug sm:hidden">
+                      {item.title.split(' · ')[0]}
+                    </span>
+                    <span className="hidden sm:block text-sm font-medium text-ink leading-snug">
                       {item.title}
                     </span>
-                    <span className="block text-xs text-smoke">{item.subtitle}</span>
+                    <span className="hidden sm:block text-xs text-smoke">{item.subtitle}</span>
                   </button>
                 ))}
               </div>
