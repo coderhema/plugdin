@@ -480,21 +480,7 @@ export function ChatWorkspace({
               ))}
             </div>
           </div>
-          <SiteFooter
-            product={[
-              { label: 'Ask', onClick: () => document.querySelector<HTMLTextAreaElement>('textarea')?.focus() },
-              { label: 'Files', onClick: () => onOpenPanel?.('files') },
-              { label: 'Rules', onClick: () => onOpenPanel?.('rules') },
-              { label: 'MCP', onClick: () => onOpenPanel?.('mcp') },
-            ]}
-            developers={[{ label: 'Local MCP server', onClick: () => onOpenPanel?.('mcp', 'mcp-local') }]}
-            invite={{ label: 'Add your own files', onClick: () => onOpenPanel?.('files') }}
-            tour={[
-              { target: '[data-tour="ask"]', title: 'Ask in plain words', body: `Type a question for ${assistant.name}. Type @ to point at one file.` },
-              { target: '[data-tour="starters"]', title: 'Each starter shows where it would run', body: 'On this device for short questions, in the cloud for long ones. Every reply carries a badge saying which.' },
-              { target: '[data-tour="nav"]', title: 'Files, rules, MCP and team', body: 'Add files, set where questions may run, connect other apps, and invite people.' },
-            ]}
-          />
+          <SiteFooter />
         </div>
           <div className="composer-dock px-4 sm:px-6 pt-2">
             <div className="max-w-[680px] mx-auto" data-tour="ask">

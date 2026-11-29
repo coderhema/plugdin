@@ -20,7 +20,6 @@ import {
 } from './Icons';
 import { SiteFooter } from './SiteFooter';
 import { Toast } from './Toast';
-import { setPanelIntent, type PanelId } from '../state/panelIntent';
 
 interface SetupDraft {
   companyName: string;
@@ -341,11 +340,6 @@ export function EntrySetupPage() {
     });
   };
 
-  const openDemoAt = (panel: PanelId, anchor?: string) => {
-    setPanelIntent({ panel, anchor });
-    handleSkipDemo();
-  };
-
   const composerElement = (
     <form
       data-tour="composer"
@@ -556,26 +550,7 @@ export function EntrySetupPage() {
                 Files are read and kept in this browser. Confidential ones never go to the cloud.
               </p>
             </div>
-            <SiteFooter
-              product={[
-                {
-                  label: 'Set up your business',
-                  onClick: () => {
-                    document.querySelector<HTMLTextAreaElement>('textarea')?.focus();
-                    document.querySelector<HTMLElement>('main.chat-scroll')?.scrollTo({ top: 0 });
-                  },
-                },
-              ]}
-              developers={[
-                { label: 'Local MCP server (demo)', onClick: () => openDemoAt('mcp', 'mcp-local') },
-              ]}
-              invite={{ label: 'Try the Okafor demo', onClick: handleSkipDemo }}
-              tour={[
-                { target: '[data-tour="composer"]', title: 'Start by describing your business', body: 'Say what it’s called and what to call your assistant. You can attach price lists or guides here too.' },
-                { target: '[data-tour="starters"]', title: 'Or start from an example', body: 'Each one sets up a sample business in a tap. Nothing is uploaded.' },
-                { target: '[data-tour="demo"]', title: 'Want to look around first?', body: 'The demo opens a full workspace with sample freight files, so you can ask questions straight away.' },
-              ]}
-            />
+            <SiteFooter />
           </main>
           <div className="composer-dock px-4 sm:px-6 pt-2">
             <div className="max-w-[680px] mx-auto">{composerElement}</div>
