@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { ActionResult, ActionStep } from '../services/actions/types';
-import { LockIcon } from './Icons';
+import { ChevronDownIcon, LockIcon } from './Icons';
 
 interface ActionConfirmCardProps {
   step: ActionStep;
@@ -9,6 +9,14 @@ interface ActionConfirmCardProps {
   busy?: boolean;
   onApprove: (edits: Record<string, string>, includeRedacted: boolean) => void;
   onCancel: () => void;
+}
+
+function summaryLine(step: ActionStep): string {
+  return step.details
+    .map((d) => d.value)
+    .filter((v) => v && v !== '—')
+    .slice(0, 2)
+    .join(' · ');
 }
 
 export function ActionConfirmCard({
@@ -24,15 +32,18 @@ export function ActionConfirmCard({
     Object.fromEntries(step.details.map((d) => [d.key, step.args[d.key] ?? d.value]))
   );
   const [includeRedacted, setIncludeRedacted] = useState(step.includeRedacted);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const done = step.status === 'done' || step.status === 'error' || Boolean(result);
   const cancelled = step.status === 'cancelled';
+  const showFields = editing || detailsOpen;
+  const lead = summaryLine(step);
 
   if (cancelled) {
     return (
-      <div className="rounded-lg border border-edge bg-surface p-4">
-        <p className="text-sm font-semibold text-ink">{step.title}</p>
-        <p className="text-xs text-muted mt-1">Cancelled. Nothing was sent.</p>
+      <div className="action-card">
+        <p className="text-[13px] font-medium text-ink">{step.title}</p>
+        <p className="text-[11px] text-muted mt-0.5">Cancelled. Nothing was sent.</p>
       </div>
     );
   }
@@ -45,56 +56,74 @@ export function ActionConfirmCard({
     <div
       role="region"
       aria-label={`Confirm ${step.title}`}
-      className="rounded-lg border border-edge bg-surface p-4 space-y-3"
+      className="action-card space-y-2"
       data-testid="action-confirm-card"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="space-y-0.5 min-w-0">
-          <p className="text-sm font-semibold text-ink">{step.title}</p>
-          <p className="text-xs text-muted">{step.where}</p>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 leading-snug">
+          <p className="text-[13px] font-medium text-ink">{step.title}</p>
+          <p className="text-[11px] text-smoke">{step.where}</p>
         </div>
-        {dryRun && (
-          <span className="shrink-0 text-[10px] font-mono uppercase tracking-wide px-1.5 py-0.5 rounded bg-ember-hush text-ink border border-coral-pulse/30">
-            Preview, not sent
-          </span>
-        )}
+        {dryRun && <span className="action-chip shrink-0 mt-0.5">Preview, not sent</span>}
       </div>
 
       {editing ? (
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           {step.details.map((field) => (
-            <label key={field.key} className="block space-y-1">
-              <span className="text-[11px] font-medium text-muted">{field.label}</span>
+            <label key={field.key} className="block space-y-0.5">
+              <span className="text-[11px] text-muted">{field.label}</span>
               {field.key === 'body' || field.key === 'description' || field.key === 'values' ? (
                 <textarea
                   value={edits[field.key] ?? ''}
                   onChange={(e) => setEdits((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                  rows={4}
-                  className="w-full text-sm rounded-lg border border-hairline bg-subtle px-3 py-2 text-ink"
+                  rows={3}
+                  className="w-full text-[13px] rounded-md border border-hairline bg-transparent px-2 py-1.5 text-ink"
                 />
               ) : (
                 <input
                   value={edits[field.key] ?? ''}
                   onChange={(e) => setEdits((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                  className="w-full text-sm rounded-lg border border-hairline bg-subtle px-3 py-2 text-ink"
+                  className="w-full text-[13px] rounded-md border border-hairline bg-transparent px-2 py-1.5 text-ink"
                 />
               )}
             </label>
           ))}
         </div>
       ) : (
-        <dl className="space-y-1.5">
-          {step.details.map((field) => (
-            <div key={field.key} className="grid grid-cols-[6.5rem_1fr] gap-2 text-sm">
-              <dt className="text-muted text-xs pt-0.5">{field.label}</dt>
-              <dd className="text-ink break-words">{field.value || '—'}</dd>
-            </div>
-          ))}
-        </dl>
+        <>
+          {lead && !showFields && (
+            <p className="text-[11px] text-ink/90 leading-snug line-clamp-2">{lead}</p>
+          )}
+          {showFields && (
+            <dl className="space-y-1">
+              {step.details.map((field) => (
+                <div key={field.key} className="grid grid-cols-[5.25rem_1fr] gap-x-2 gap-y-0 text-[11px] leading-snug">
+                  <dt className="text-smoke pt-px">{field.label}</dt>
+                  <dd className="text-ink break-words">{field.value || '—'}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </>
+      )}
+
+      {step.details.length > 0 && !editing && (
+        <button
+          type="button"
+          aria-expanded={detailsOpen}
+          onClick={() => setDetailsOpen((v) => !v)}
+          className="btn-press inline-flex items-center gap-0.5 text-[11px] text-muted hover:text-ink bg-transparent border-0 cursor-pointer p-0 min-h-[28px]"
+        >
+          Details
+          <ChevronDownIcon
+            size={12}
+            className={`transition-transform ${detailsOpen ? 'rotate-180' : ''}`}
+          />
+        </button>
       )}
 
       {step.confidential && (
-        <label className="flex items-start gap-2 text-xs text-ink leading-relaxed">
+        <label className="flex items-start gap-1.5 text-[11px] text-ink leading-snug">
           <input
             type="checkbox"
             className="mt-0.5"
@@ -109,34 +138,31 @@ export function ActionConfirmCard({
         </label>
       )}
 
-      {dryRun && (
-        <p className="text-xs text-muted leading-relaxed">
-          Google is not connected, so this stays a preview. Connect Google to run it for real after you approve.
-        </p>
-      )}
-
-      <div className="flex flex-col sm:flex-row gap-2">
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-1 pt-0.5">
         <button
           type="button"
           disabled={busy}
           onClick={() => onApprove(edits, includeRedacted)}
-          className="btn-primary text-xs min-h-[36px] px-4"
+          className="btn-primary btn-compact"
         >
           {busy ? 'Working…' : dryRun ? 'Approve preview' : 'Approve'}
         </button>
         <button
           type="button"
           disabled={busy}
-          onClick={() => setEditing((v) => !v)}
-          className="btn-secondary text-xs min-h-[36px] px-4"
+          onClick={() => {
+            setEditing((v) => !v);
+            setDetailsOpen(true);
+          }}
+          className="btn-press inline-flex items-center justify-center min-h-8 px-2.5 text-[11px] font-medium text-muted hover:text-ink bg-transparent border-0 cursor-pointer"
         >
-          {editing ? 'Done editing' : 'Edit'}
+          {editing ? 'Done' : 'Edit'}
         </button>
         <button
           type="button"
           disabled={busy}
           onClick={onCancel}
-          className="btn-secondary text-xs min-h-[36px] px-4"
+          className="btn-press inline-flex items-center justify-center min-h-8 px-2.5 text-[11px] font-medium text-muted hover:text-ink bg-transparent border-0 cursor-pointer"
         >
           Cancel
         </button>

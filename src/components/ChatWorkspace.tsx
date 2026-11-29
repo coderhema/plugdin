@@ -606,11 +606,11 @@ export function ChatWorkspace({
                       onInspectWhy={(m) => setInspectedMessage(m)}
                     />
                     {msg.actionPlan && (
-                      <div className="space-y-3 sm:pl-10">
+                      <div className="space-y-2 sm:pl-10">
                         {msg.actionPlan.steps.map((step) => {
                           const stepResult = msg.actionPlan?.results.find((r) => r.stepId === step.id);
                           return (
-                            <div key={step.id} className="space-y-3">
+                            <div key={step.id} className="space-y-2">
                               <ActionConfirmCard
                                 step={step}
                                 result={stepResult}
