@@ -13,3 +13,6 @@ coverage/
 # Firebase CLI state
 .firebase/
 firebase-debug.log
+# Local secret material (keep out of the tree)
+private/
+
