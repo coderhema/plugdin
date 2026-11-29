@@ -42,7 +42,7 @@ export function WorkspacePage() {
   const ai = useAi();
   const {
     workspaceReady,
-    reopenSetup,
+    switchUseCase,
     darkMode,
     setDarkMode,
     assistant,
@@ -355,16 +355,16 @@ export function WorkspacePage() {
           type="button"
           onClick={() => {
             setMobileNavOpen(false);
-            reopenSetup();
+            switchUseCase();
           }}
-          title={collapsed ? 'Set up new business' : undefined}
-          aria-label={collapsed ? 'Set up new business' : undefined}
+          title={collapsed ? 'Switch use case' : undefined}
+          aria-label="Switch use case"
           className={`astryx-nav-item w-full min-h-[34px] text-xs font-medium text-muted hover:text-ink hover:bg-graphite/60 bg-transparent flex items-center cursor-pointer ${
             collapsed ? 'justify-center px-0' : 'gap-2 px-2.5'
           }`}
         >
           <BuildingIcon size={15} className="shrink-0" />
-          {!collapsed && <span className="truncate">Set up new business</span>}
+          {!collapsed && <span className="truncate">Switch use case</span>}
         </button>
 
         <div

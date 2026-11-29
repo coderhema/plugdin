@@ -10,18 +10,16 @@ import { DEFAULT_PIXEL_AVATAR_SEED, generateRandomAvatarSeed } from '../componen
 import { setLiveAssistant, setLiveOffline, setLivePolicy } from '../mock/assistantStore';
 import { INITIAL_CONNECTIONS } from '../mock/connections';
 import { INITIAL_API_KEYS, INITIAL_CUSTOM_TOOLS } from '../mock/developer';
-import { INITIAL_DOCUMENTS } from '../mock/documents';
 import { setLiveDocuments } from '../mock/documentsStore';
 import {
   DEFAULT_POLICY,
-  INITIAL_ACTIVITY,
   INITIAL_ASSISTANT,
-  INITIAL_TEAM,
 } from '../mock/team';
 import { useAi } from '../services/ai/AiProvider';
 import { wasmOfflineEngine } from '../services/ai/WasmOfflineEngine';
 import { knowledgeBase } from '../services/knowledge/knowledgeBase';
 import type { DeviceStatus, Origin, Policy } from '../services/ai/types';
+import { isScenarioId } from '../scenarios';
 import type {
   ActivityEntry,
   ApiKeyItem,
@@ -32,8 +30,10 @@ import type {
   ConnectionItem,
   CustomToolItem,
   KnowledgeDocument,
+  ScenarioId,
   TeamMember,
 } from '../types';
+import { prepareWorkspace } from './setupWorkspace';
 
 export interface ToastNotice {
   id: string;
@@ -49,9 +49,11 @@ interface PersistedWorkspace {
   policy: Policy;
   chatThreads: ChatThread[];
   activeThreadId: string;
+  scenario: ScenarioId | null;
+  usingSampleData: boolean;
 }
 
-const STORAGE_KEY = 'plugdin_workspace_v2';
+const STORAGE_KEY = 'plugdin_workspace_v3';
 
 function makeFreshThread(title = 'New chat'): ChatThread {
   const now = new Date().toISOString();
@@ -77,8 +79,12 @@ function loadPersisted(): Partial<PersistedWorkspace> | null {
 
 interface AppStoreValue {
   workspaceReady: boolean;
+  scenario: ScenarioId | null;
+  setScenario: (next: ScenarioId | null) => void;
+  usingSampleData: boolean;
   completeBusinessSetup: (payload: BusinessSetupPayload) => void;
   reopenSetup: () => void;
+  switchUseCase: () => void;
   darkMode: boolean;
   setDarkMode: React.Dispatch<React.SetStateAction<boolean>>;
   assistant: AssistantProfile;
@@ -129,6 +135,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [workspaceReady, setWorkspaceReady] = useState<boolean>(
     initialSaved?.workspaceReady ?? false
   );
+  const [scenario, setScenarioState] = useState<ScenarioId | null>(() => {
+    if (isScenarioId(initialSaved?.scenario)) return initialSaved.scenario;
+    if (initialSaved?.assistant?.scenario && isScenarioId(initialSaved.assistant.scenario)) {
+      return initialSaved.assistant.scenario;
+    }
+    return null;
+  });
+  const [usingSampleData, setUsingSampleData] = useState<boolean>(
+    initialSaved?.usingSampleData ?? false
+  );
   const [darkMode, setDarkMode] = useState<boolean>(initialSaved?.darkMode ?? false);
   const [assistant, setAssistant] = useState<AssistantProfile>(
     initialSaved?.assistant ?? {
@@ -137,12 +153,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
   );
   const [policy, setPolicy] = useState<Policy>(initialSaved?.policy ?? DEFAULT_POLICY);
-  const [documents, setDocuments] = useState<KnowledgeDocument[]>(INITIAL_DOCUMENTS);
+  const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
   const [connections, setConnections] = useState<ConnectionItem[]>(INITIAL_CONNECTIONS);
   const [apiKeys, setApiKeys] = useState<ApiKeyItem[]>(INITIAL_API_KEYS);
   const [customTools, setCustomTools] = useState<CustomToolItem[]>(INITIAL_CUSTOM_TOOLS);
-  const [team, setTeam] = useState<TeamMember[]>(INITIAL_TEAM);
-  const [activityLog, setActivityLog] = useState<ActivityEntry[]>(INITIAL_ACTIVITY);
+  const [team, setTeam] = useState<TeamMember[]>([]);
+  const [activityLog, setActivityLog] = useState<ActivityEntry[]>([]);
 
   const [chatThreads, setChatThreads] = useState<ChatThread[]>(() => {
     if (initialSaved?.chatThreads && initialSaved.chatThreads.length > 0) {
@@ -213,17 +229,19 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         darkMode,
         assistant,
         policy,
-        chatThreads: chatThreads.map((t) => ({
-          ...t,
-          messages: t.messages.filter((m) => !m.streaming),
+        chatThreads: chatThreads.map((thread) => ({
+          ...thread,
+          messages: thread.messages.filter((m) => !m.streaming),
         })),
         activeThreadId: resolvedActiveThreadId,
+        scenario,
+        usingSampleData,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore storage quota errors
     }
-  }, [workspaceReady, darkMode, assistant, policy, chatThreads, resolvedActiveThreadId]);
+  }, [workspaceReady, darkMode, assistant, policy, chatThreads, resolvedActiveThreadId, scenario, usingSampleData]);
 
   const refreshDeviceStatus = useCallback(async () => {
     const next = await ai.getDeviceStatus();
@@ -345,64 +363,35 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const completeBusinessSetup = useCallback(
     (payload: BusinessSetupPayload) => {
-      const cleanCompany = payload.companyName.trim() || 'Okafor Freight';
-      const cleanAgent = payload.assistantName.trim() || 'Ada';
-      const cleanLocation = payload.location.trim() || 'Lagos';
-      const cleanJobLine =
-        payload.jobLine.trim() ||
-        `Answers team questions from ${cleanCompany}’s uploaded files and shows whether each reply ran on this device or in the cloud.`;
-
-      setAssistant({
-        ...INITIAL_ASSISTANT,
-        name: cleanAgent,
-        companyName: cleanCompany,
-        location: cleanLocation,
-        jobLine: cleanJobLine,
-        avatarSeed: payload.avatarSeed || generateRandomAvatarSeed(cleanAgent),
-        unknownReply: `I do not have that in ${cleanCompany}’s files yet. Drop the latest document in Files so I can read it.`,
-      });
-
-      setPolicy({
-        ...DEFAULT_POLICY,
-        mode: payload.policyMode,
-      });
-
-      if (payload.useSampleData) {
-        setDocuments([...payload.uploadedDocs, ...INITIAL_DOCUMENTS]);
-        setTeam(INITIAL_TEAM);
-        setActivityLog(INITIAL_ACTIVITY);
-      } else {
-        setDocuments(
-          payload.uploadedDocs.length > 0 ? payload.uploadedDocs : INITIAL_DOCUMENTS
-        );
-        if (payload.ownerName?.trim()) {
-          setTeam((prev) =>
-            prev.map((member, idx) =>
-              idx === 0
-                ? {
-                    ...member,
-                    name: payload.ownerName!.trim(),
-                    department: cleanCompany,
-                  }
-                : member
-            )
-          );
-        }
-      }
+      const prepared = prepareWorkspace(payload);
+      setAssistant(prepared.assistant);
+      setPolicy(prepared.policy);
+      setDocuments(prepared.documents);
+      setTeam(prepared.team);
+      setActivityLog(prepared.activityLog);
+      setScenarioState(prepared.scenario);
+      setUsingSampleData(prepared.usingSampleData);
 
       const fresh = makeFreshThread('New chat');
       setChatThreads([fresh]);
       setActiveThreadId(fresh.id);
       setWorkspaceReady(true);
-      showToast({
-        message: `${cleanCompany} is ready — start chatting with ${cleanAgent}.`,
-      });
+      showToast({ message: prepared.toastMessage });
     },
     [showToast]
   );
 
+  const setScenario = useCallback((next: ScenarioId | null) => {
+    setScenarioState(next);
+  }, []);
+
   const reopenSetup = useCallback(() => {
     setWorkspaceReady(false);
+  }, []);
+
+  const switchUseCase = useCallback(() => {
+    setWorkspaceReady(false);
+    setScenarioState(null);
   }, []);
 
   const randomizeAssistantAvatar = useCallback(() => {
@@ -422,8 +411,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     <AppStoreContext.Provider
       value={{
         workspaceReady,
+        scenario,
+        setScenario,
+        usingSampleData,
         completeBusinessSetup,
         reopenSetup,
+        switchUseCase,
         darkMode,
         setDarkMode,
         assistant,

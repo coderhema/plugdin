@@ -1,3 +1,4 @@
+import { SCENARIOS } from '../../scenarios';
 import type { AssistantProfile } from '../../types';
 import type { Passage } from '../knowledge/types';
 
@@ -8,8 +9,10 @@ const TONE: Record<AssistantProfile['tone'], string> = {
 };
 
 export function systemInstruction(a: AssistantProfile): string {
+  const scenario = a.scenario === 'personal' ? 'personal' : 'business';
+  const role = SCENARIOS[scenario].roleLine(a.name, a.companyName);
   const lines = [
-    `You are ${a.name}, the assistant for ${a.companyName}. ${a.jobLine}`,
+    `${role} ${a.jobLine}`,
     `Tone: ${TONE[a.tone]}`,
   ];
   if (a.alwaysDo.length) lines.push(`Always:\n${a.alwaysDo.map((r) => `- ${r}`).join('\n')}`);

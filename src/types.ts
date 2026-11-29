@@ -79,6 +79,8 @@ export interface ActivityEntry {
   privateMode: boolean;
 }
 
+export type ScenarioId = 'business' | 'personal';
+
 export type ToneOption = 'plain' | 'formal' | 'warm';
 
 export interface AssistantProfile {
@@ -92,6 +94,8 @@ export interface AssistantProfile {
   neverDo: string[];
   unknownReply: string;
   avatarSeed?: string;
+  /** Which use-case this workspace was set up for. Missing on older saved workspaces. */
+  scenario?: ScenarioId;
 }
 
 export interface ChatMessageItem {
@@ -128,6 +132,7 @@ export interface BusinessSetupPayload {
   uploadedDocs: KnowledgeDocument[];
   useSampleData: boolean;
   avatarSeed?: string;
+  scenario?: ScenarioId;
 }
 
 export interface WizardDraft {

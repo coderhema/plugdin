@@ -19,8 +19,11 @@ import {
   SunIcon,
   TableIcon,
 } from './Icons';
+import { ScenarioPicker } from './ScenarioPicker';
 import { SiteFooter } from './SiteFooter';
 import { Toast } from './Toast';
+import { SCENARIOS } from '../scenarios';
+import type { ScenarioId } from '../types';
 
 interface SetupDraft {
   companyName: string;
@@ -41,33 +44,6 @@ interface SetupMessage {
   showBlueprint?: boolean;
 }
 
-const QUICK_STARTERS: { title: string; subtitle: string; prompt: string }[] = [
-  {
-    title: 'Okafor Freight · Assistant: Ada',
-    subtitle: 'Lagos logistics · sample rate cards',
-    prompt:
-      'Set up Okafor Freight in Lagos with assistant Ada and load our freight rate cards and customs checklists.',
-  },
-  {
-    title: 'Kola Bakery · Assistant: Tola',
-    subtitle: 'Wholesale prices & daily stock',
-    prompt:
-      'We run Kola Bakery in Lagos. Name our assistant Tola to answer wholesale prices and daily stock questions.',
-  },
-  {
-    title: 'Mainland Clinic · Assistant: Zara',
-    subtitle: 'Strict on-device patient privacy',
-    prompt:
-      'We are Mainland Clinic in Abuja. Call our assistant Zara and keep all patient records strictly on this device.',
-  },
-  {
-    title: 'Balogun Chambers · Assistant: Kemi',
-    subtitle: 'Legal contracts · device only',
-    prompt:
-      'Set up Balogun Chambers with assistant Kemi for contract reviews, strictly device only.',
-  },
-];
-
 function cleanPhrase(raw: string): string {
   return raw
     .replace(/^(the|our|my|a|an)\s+/i, '')
@@ -75,7 +51,7 @@ function cleanPhrase(raw: string): string {
     .trim();
 }
 
-function parseSetupDetails(text: string, current: SetupDraft): {
+function parseSetupDetails(text: string, current: SetupDraft, scenario: ScenarioId): {
   next: SetupDraft;
   extracted: string[];
 } {
@@ -83,12 +59,31 @@ function parseSetupDetails(text: string, current: SetupDraft): {
   const extracted: string[] = [];
   const lower = text.toLowerCase();
 
-  // Check if user wants Okafor Freight sample workspace
+  if (scenario === 'personal') {
+    const personalPatterns = [
+      /(?:these are(?: my)?|this is(?: my)?|my)\s+([A-Za-z0-9&'’ -]{3,40}?)(?:\s*[.,]|$|\s+call|\s+name)/i,
+      /(?:files are|notes are|workspace is)\s+([A-Za-z0-9&'’ -]{3,40})/i,
+    ];
+    for (const pat of personalPatterns) {
+      const m = text.match(pat);
+      if (m?.[1]) {
+        const candidate = cleanPhrase(m[1]);
+        if (candidate.length >= 3) {
+          next.companyName = candidate.charAt(0).toUpperCase() + candidate.slice(1);
+          next.useSampleData = false;
+          extracted.push('business');
+          break;
+        }
+      }
+    }
+  }
+
+  // Optional sample: only when the user clearly asks for Okafor Freight
   if (lower.includes('okafor')) {
     next.companyName = 'Okafor Freight';
     next.useSampleData = true;
     extracted.push('business');
-  } else {
+  } else if (extracted.length === 0) {
     const companyPatterns = [
       /(?:we are|we're|we run|company is|business is|business name(?: is)?|company name(?: is)?|set up|setup|for)\s+([A-Z][A-Za-z0-9&'’-]*(?:\s+[A-Z&][A-Za-z0-9&'’-]*){0,3})/,
       /(?:business|company)\s*[:=-]\s*([A-Za-z0-9&'’ -]{2,40})/i,
@@ -177,18 +172,20 @@ function parseSetupDetails(text: string, current: SetupDraft): {
 }
 
 export function EntrySetupPage() {
-  const { completeBusinessSetup, darkMode, setDarkMode } = useAppStore();
+  const { completeBusinessSetup, darkMode, setDarkMode, scenario, setScenario, switchUseCase } = useAppStore();
 
   const [draft, setDraft] = useState<SetupDraft>(() => ({
     companyName: '',
     assistantName: '',
-    location: 'Lagos',
+    location: '',
     jobLine: '',
     policyMode: 'device_first',
     uploadedDocs: [],
     useSampleData: false,
     avatarSeed: DEFAULT_PIXEL_AVATAR_SEED,
   }));
+
+  const spec = scenario ? SCENARIOS[scenario] : SCENARIOS.business;
 
   const shuffleAvatar = () => {
     setDraft((d) => ({
@@ -255,14 +252,14 @@ export function EntrySetupPage() {
         {
           id: `sa-${Date.now() + 1}`,
           role: 'assistant',
-          text: 'Hi. Tell me your business name and what to call your assistant. You can drop files in the box below.',
+          text: spec.greetingReply,
           showBlueprint: false,
         },
       ]);
       return;
     }
 
-    const next = raw ? parseSetupDetails(raw, baseDraft).next : baseDraft;
+    const next = raw && scenario ? parseSetupDetails(raw, baseDraft, scenario).next : baseDraft;
 
     setDraft(next);
     setInputText('');
@@ -293,11 +290,14 @@ export function EntrySetupPage() {
     } else if (next.companyName && !next.assistantName) {
       replyText = `Got it, ${next.companyName}. What should your assistant be called? For example Tola, Zara or Ada.`;
     } else if (!next.companyName && next.assistantName) {
-      replyText = `${next.assistantName} it is. What’s your business name?`;
+      replyText =
+        scenario === 'personal'
+          ? `${next.assistantName} it is. What should we call these files? For example Study notes or Household papers.`
+          : `${next.assistantName} it is. What’s your business name?`;
     } else {
       replyText = `I’ve queued your ${
         attachedNow.length === 1 ? 'file' : 'files'
-      }. Tell me your business name and what to call your assistant, and I’ll open your workspace.`;
+      }. ${spec.greetingReply}`;
     }
 
     const botMsg: SetupMessage = {
@@ -317,14 +317,15 @@ export function EntrySetupPage() {
 
   const handleLaunch = () => {
     completeBusinessSetup({
-      companyName: draft.companyName.trim() || 'My Business',
-      assistantName: draft.assistantName.trim() || 'Ada',
+      companyName: draft.companyName.trim() || spec.defaultWorkspaceName,
+      assistantName: draft.assistantName.trim() || spec.defaultAssistantName,
       location: draft.location,
       jobLine: draft.jobLine,
       policyMode: draft.policyMode,
       uploadedDocs: draft.uploadedDocs,
       useSampleData: draft.useSampleData,
       avatarSeed: draft.avatarSeed,
+      scenario: scenario ?? 'business',
     });
   };
 
@@ -338,6 +339,7 @@ export function EntrySetupPage() {
       uploadedDocs: [],
       useSampleData: true,
       avatarSeed: draft.avatarSeed,
+      scenario: 'business',
     });
   };
 
@@ -366,7 +368,7 @@ export function EntrySetupPage() {
       />
 
       <label htmlFor="setup-chat-input" className="sr-only">
-        Describe your business and assistant name
+        {spec.composerLabel}
       </label>
 
       {(pendingFiles.length > 0 || readingFiles) && (
@@ -428,10 +430,10 @@ export function EntrySetupPage() {
           isDragging
             ? 'Release to plug files into your workspace…'
             : isZeroState
-              ? 'e.g. We are Kola Bakery in Lagos, call our assistant Tola, and help with wholesale prices…'
-              : 'Add your business name, rename your assistant, or drop files…'
+              ? spec.composerPlaceholder
+              : spec.followupPlaceholder
         }
-        className="w-full bg-transparent border-0 px-1 pb-2 text-[15px] text-ink placeholder:text-smoke resize-none focus:outline-none min-h-[44px]"
+        className={`w-full bg-transparent border-0 px-1 pb-2 text-[15px] text-ink placeholder:text-smoke resize-none focus:outline-none ${isZeroState ? "min-h-[4.25rem]" : "min-h-[44px]"}`}
       />
 
       <div className="flex items-center justify-between gap-3 pt-1">
@@ -471,14 +473,15 @@ export function EntrySetupPage() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handleSkipDemo}
-              data-tour="demo"
-              className="btn-press min-h-[36px] px-3 rounded-lg text-xs font-medium text-muted hover:text-ink hover:bg-subtle bg-transparent border-0 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              Open Okafor Freight demo
-            </button>
+            {scenario && (
+              <button
+                type="button"
+                onClick={switchUseCase}
+                className="btn-press min-h-[36px] px-3 rounded-lg text-xs font-medium text-muted hover:text-ink hover:bg-subtle bg-transparent border-0 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Switch use case
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setDarkMode((d) => !d)}
@@ -491,8 +494,9 @@ export function EntrySetupPage() {
           </div>
         </header>
 
-        {/* Chat-Only Setup Workspace */}
-        {isZeroState ? (
+        {!scenario ? (
+          <ScenarioPicker onChoose={setScenario} onTrySample={handleSkipDemo} />
+        ) : isZeroState ? (
           <>
           <main className="chat-scroll relative px-4 sm:px-6 py-8 flex flex-col">
             <div className="max-w-[660px] w-full mx-auto space-y-7 my-auto">
@@ -521,19 +525,19 @@ export function EntrySetupPage() {
                   </button>
                 </div>
                 <div className="space-y-1.5">
-                  <h1 className="allo-display text-ink">Your team keeps asking where things are</h1>
+                  <h1 className="allo-display text-ink">{spec.headline}</h1>
                   <p className="text-sm text-muted max-w-[60ch] mx-auto leading-relaxed">
-                    <span translate="no">Plugdin</span> answers from your own files. Name your business and your assistant, then add your price lists and guides.
+                    {spec.subhead}
                   </p>
                 </div>
               </div>
 
               <div
                 data-tour="starters"
-                aria-label="Quick business setup examples"
+                aria-label={spec.setupChipAria}
                 className="grid grid-cols-2 gap-2 pt-1"
               >
-                {QUICK_STARTERS.map((item) => (
+                {spec.setupChips.map((item) => (
                   <button
                     key={item.title}
                     type="button"
@@ -543,7 +547,7 @@ export function EntrySetupPage() {
                   >
                     <BuildingIcon size={14} className="sm:hidden shrink-0 text-muted" />
                     <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink leading-snug sm:hidden">
-                      {item.title.split(' · ')[0]}
+                      {item.chipLabel}
                     </span>
                     <span className="hidden sm:block text-sm font-medium text-ink leading-snug">
                       {item.title}
@@ -627,7 +631,7 @@ export function EntrySetupPage() {
                                 </button>
                                 <div className="min-w-0">
                                   <p className="text-sm font-semibold text-ink truncate">
-                                    {draft.companyName || 'Your business'}
+                                    {draft.companyName || spec.defaultWorkspaceName}
                                   </p>
                                   <p className="text-xs text-muted truncate">
                                     Assistant:{' '}
@@ -651,7 +655,7 @@ export function EntrySetupPage() {
                                   htmlFor="blueprint-company"
                                   className="block text-xs font-medium text-muted"
                                 >
-                                  Business name
+                                  {spec.workspaceFieldLabel}
                                 </label>
                                 <input
                                   id="blueprint-company"
@@ -666,7 +670,7 @@ export function EntrySetupPage() {
                                         .includes('okafor'),
                                     }))
                                   }
-                                  placeholder="e.g. Kola Bakery"
+                                  placeholder={spec.workspaceFieldPlaceholder}
                                   className="inset-well w-full min-h-[38px] px-3 text-sm bg-surface"
                                 />
                               </div>
@@ -676,7 +680,7 @@ export function EntrySetupPage() {
                                   htmlFor="blueprint-agent"
                                   className="block text-xs font-medium text-muted"
                                 >
-                                  Custom assistant name
+                                  {spec.assistantFieldLabel}
                                 </label>
                                 <input
                                   id="blueprint-agent"
@@ -748,7 +752,10 @@ export function EntrySetupPage() {
                               <button
                                 type="button"
                                 onClick={handleLaunch}
-                                disabled={!draft.companyName.trim() || !draft.assistantName.trim()}
+                                disabled={
+                                  !draft.assistantName.trim() ||
+                                  (spec.launchNeedWorkspaceName && !draft.companyName.trim())
+                                }
                                 className="btn-primary text-xs min-h-[38px]"
                               >
                                 <span>

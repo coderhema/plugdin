@@ -26,6 +26,8 @@ interface ComposerProps {
   onCancel?: () => void;
   errorText?: string | null;
   disabled?: boolean;
+  askLabel?: string;
+  placeholder?: string;
 }
 
 export function Composer({
@@ -43,6 +45,8 @@ export function Composer({
   onCancel,
   errorText,
   disabled = false,
+  askLabel,
+  placeholder,
 }: ComposerProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -223,7 +227,7 @@ export function Composer({
       )}
 
       <label htmlFor="assistant-question-input" className="sr-only">
-        Ask {assistantName} about your files
+        {askLabel ?? `Ask ${assistantName} about your files`}
       </label>
 
       {/* Mentioned File Attachments inside the Composer */}
@@ -309,9 +313,10 @@ export function Composer({
         }}
         disabled={disabled}
         placeholder={
-          companyName && !companyName.toLowerCase().includes('okafor')
-            ? `Message ${assistantName} or type @ to mention a ${companyName} file…`
-            : `Message ${assistantName} or type @ to mention a file…`
+          placeholder ??
+          (companyName
+            ? `Message ${assistantName} or type @ to mention a file…`
+            : `Message ${assistantName} or type @ to mention a file…`)
         }
         aria-describedby={errorText ? 'composer-error' : undefined}
         className="w-full bg-transparent border-0 px-1 pb-2 text-[15px] text-ink placeholder:text-smoke resize-none focus:outline-none min-h-[52px]"

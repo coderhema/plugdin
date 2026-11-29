@@ -6,6 +6,17 @@ Ask questions of your own business files. Plugdin shows, on every answer, whethe
 
 Built for the [Firebase Hybrid AI Hackathon](https://firebasehybridaihackathon.devpost.com/) (2026). All model inference goes through [Firebase AI Logic](https://firebase.google.com/docs/ai-logic/hybrid-on-device-inference) so the app can run on-device when Gemini Nano is available and fall back to the cloud when it is not.
 
+## Two use cases
+
+On the first screen you pick how you will use Plugdin. The choice is saved in this browser, and you can switch it from the sidebar.
+
+- **Business.** Set up your business, its documents, FAQs and policies. The assistant answers staff or customer questions from those files. Confidential documents stay on this device.
+- **Personal.** Keep your own notes and documents, and get private answers on this device when it can run the model. Mark sensitive notes as Confidential so they never go to the cloud.
+
+Both use cases still send every model call through Firebase AI Logic hybrid inference. No other model provider is used.
+
+The fictional Okafor Freight workspace is optional. A low-key **Try a sample** link on the opening screen loads it if you want to look around first. The app works fully without it: your own setup starts with no sample files.
+
 ## How hybrid inference works
 
 1. **Add files.** PDF (text), CSV, TXT or Markdown. They are read in the browser (pdf.js for PDFs), split into passages and stored in IndexedDB on this device. Adding a file does not upload it.

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAi } from '../services/ai/AiProvider';
 import type { RouteDecision } from '../services/ai/types';
+import { SCENARIOS } from '../scenarios';
 import { useAppStore } from '../state/AppStore';
 import type { ChatMessageItem } from '../types';
 import { Avatar } from './Avatar';
@@ -69,6 +70,8 @@ export function ChatWorkspace({
     randomizeAssistantAvatar,
     policy,
     documents,
+    usingSampleData,
+    scenario,
     team,
     deviceStatus,
     refreshDeviceStatus,
@@ -135,32 +138,33 @@ export function ChatWorkspace({
         ? 'Always cloud (non-Confidential)'
         : `Cloud above ${policy.cloudAbovePages}\u00A0pages or ${policy.cloudAboveDocs}\u00A0docs`;
 
-  const hasCustomUploadedOnly =
-    !assistant.companyName.toLowerCase().includes('okafor') &&
-    documents.length > 0 &&
-    !documents.some((d) => d.id === 'doc-rates');
+  const spec = SCENARIOS[assistant.scenario === 'personal' || scenario === 'personal' ? 'personal' : 'business'];
 
   const readable = documents.filter((d) => d.status === 'indexed');
-  const starterPrompts = hasCustomUploadedOnly
-    ? [
-        readable[0] && {
-          label: `Summarise ${readable[0].name}`,
-          route: `${readable[0].type} · ${readable[0].pages} page${readable[0].pages === 1 ? '' : 's'}`,
-          question: `Summarise the key points from ${readable[0].name}`,
-        },
-        (readable[1] ?? readable[0]) &&
-          (readable[1] ?? readable[0]).keywords[0] && {
-            label: `What does ${(readable[1] ?? readable[0]).name} say about ${(readable[1] ?? readable[0]).keywords[0]}?`,
-            route: `${(readable[1] ?? readable[0]).type} · local search`,
-            question: `What does ${(readable[1] ?? readable[0]).name} say about ${(readable[1] ?? readable[0]).keywords[0]}?`,
-          },
-        readable.length > 1 && {
-          label: `Compare ${readable[0].name} and ${readable[1].name}`,
-          route: `${readable.length > 2 ? 'Cloud likely' : 'Two files'} · asks first`,
-          question: `Compare ${readable[0].name} and ${readable[1].name}`,
-        },
-      ].filter((x): x is { label: string; route: string; question: string } => Boolean(x))
-    : FREIGHT_STARTER_PROMPTS;
+  const docStarters = [
+    readable[0] && {
+      label: `Summarise ${readable[0].name}`,
+      route: `${readable[0].type} · ${readable[0].pages} page${readable[0].pages === 1 ? '' : 's'}`,
+      question: `Summarise the key points from ${readable[0].name}`,
+    },
+    (readable[1] ?? readable[0]) &&
+      (readable[1] ?? readable[0]).keywords[0] && {
+        label: `What does ${(readable[1] ?? readable[0]).name} say about ${(readable[1] ?? readable[0]).keywords[0]}?`,
+        route: `${(readable[1] ?? readable[0]).type} · local search`,
+        question: `What does ${(readable[1] ?? readable[0]).name} say about ${(readable[1] ?? readable[0]).keywords[0]}?`,
+      },
+    readable.length > 1 && {
+      label: `Compare ${readable[0].name} and ${readable[1].name}`,
+      route: `${readable.length > 2 ? 'Cloud likely' : 'Two files'} · asks first`,
+      question: `Compare ${readable[0].name} and ${readable[1].name}`,
+    },
+  ].filter((x): x is { label: string; route: string; question: string } => Boolean(x));
+
+  const starterPrompts = usingSampleData
+    ? FREIGHT_STARTER_PROMPTS
+    : readable.length > 0
+      ? docStarters
+      : spec.workspaceStarters;
 
   const executeAsk = useCallback(
     async (
@@ -450,11 +454,10 @@ export function ChatWorkspace({
               </div>
               <div className="space-y-1.5">
                 <h1 className="astryx-display text-ink">
-                  Ask <span translate="no">{assistant.name}</span> about your files
+                  {spec.emptyTitle(assistant.name)}
                 </h1>
                 <p className="text-sm text-muted max-w-[60ch] mx-auto leading-relaxed">
-                  {assistant.name} reads {assistant.companyName}’s files and shows where each answer came from. Type{' '}
-                  <span className="font-mono text-ink">@</span> to pick one file. {policySummary}.
+                  {spec.emptyBody(assistant.name, assistant.companyName, policySummary)}
                 </p>
               </div>
             </div>
@@ -489,6 +492,8 @@ export function ChatWorkspace({
               <Composer
                 assistantName={assistant.name}
                 companyName={assistant.companyName}
+                askLabel={spec.askLabel(assistant.name)}
+                placeholder={spec.composerPlaceholderChat(assistant.name)}
                 value={draft}
                 onChange={setDraft}
                 documents={documents}
@@ -580,6 +585,8 @@ export function ChatWorkspace({
               <Composer
                 assistantName={assistant.name}
                 companyName={assistant.companyName}
+                askLabel={spec.askLabel(assistant.name)}
+                placeholder={spec.composerPlaceholderChat(assistant.name)}
                 value={draft}
                 onChange={setDraft}
                 documents={documents}
