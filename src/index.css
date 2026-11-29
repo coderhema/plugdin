@@ -628,3 +628,17 @@
     transition: none;
   }
 }
+
+
+/* File picker: do not use sr-only clip/1px overflow, which blocks the picker on some Android Chromes. */
+.plugdin-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  opacity: 0;
+  border: 0;
+  pointer-events: none;
+}

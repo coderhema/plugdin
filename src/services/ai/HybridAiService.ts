@@ -2,6 +2,7 @@ import { getLiveAssistant, getLiveOffline, getLivePolicy } from '../../mock/assi
 import { getLiveDocuments } from '../../mock/documentsStore';
 import type { KnowledgeDocument } from '../../types';
 import { knowledgeBase } from '../knowledge/knowledgeBase';
+import { retrievePassages } from '../knowledge/retrieve';
 import { estimateTokens } from '../knowledge/text';
 import type { Passage } from '../knowledge/types';
 import type { ModelBackend } from './backend';
@@ -74,10 +75,14 @@ export class HybridAiService implements AiService {
     const byId = new Map(docs.map((d) => [d.id, d]));
     const mentioned = (req.mentionedDocIds ?? []).filter((id) => byId.has(id));
     const scope = new Set(mentioned.length ? mentioned : docs.map((d) => d.id));
+    const scopeHasConfidential = docs.some((d) => scope.has(d.id) && d.sensitivity === 'confidential');
+    // Never send Confidential file text to a cloud embeddings API. The Firebase AI Logic
+    // web SDK does not currently expose embeddings, so this falls back to local BM25.
+    const allowCloudEmbeddings = !scopeHasConfidential && !req.privateMode && policy.mode !== 'device_only';
 
     // Drop weak matches: a stray word in a Confidential file must not pull it into an unrelated question.
-    let narrow = keepRelevant(knowledgeBase.search(req.question, DEVICE_PASSAGES, scope), 0.3);
-    let wide = keepRelevant(knowledgeBase.search(req.question, WIDE_PASSAGES, scope), 0.4);
+    let narrow = keepRelevant(await retrievePassages(req.question, DEVICE_PASSAGES, scope, { allowCloudEmbeddings }), 0.3);
+    let wide = keepRelevant(await retrievePassages(req.question, WIDE_PASSAGES, scope, { allowCloudEmbeddings }), 0.4);
     if (mentioned.length > 0 && narrow.length < 2) {
       // "Summarise this file" has no search terms: fall back to the start of each mentioned file.
       const lead = (n: number) =>

@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import type { KnowledgeDocument } from '../types';
-import { formatNumber } from '../utils/format';
+import { formatBytes, formatNumber } from '../utils/format';
+import { HiddenFileInput } from './HiddenFileInput';
 import {
   ArrowUpIcon,
   AtIcon,
   CloseIcon,
   FileIcon,
   LockIcon,
+  PaperclipIcon,
   StopIcon,
   TableIcon,
 } from './Icons';
@@ -28,6 +30,7 @@ interface ComposerProps {
   disabled?: boolean;
   askLabel?: string;
   placeholder?: string;
+  onUploadFiles?: (files: File[]) => Promise<KnowledgeDocument[]>;
 }
 
 export function Composer({
@@ -47,6 +50,7 @@ export function Composer({
   disabled = false,
   askLabel,
   placeholder,
+  onUploadFiles,
 }: ComposerProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -55,6 +59,9 @@ export function Composer({
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [mentionStart, setMentionStart] = useState<number | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [readingFiles, setReadingFiles] = useState(false);
+  const [failedUploads, setFailedUploads] = useState<KnowledgeDocument[]>([]);
 
   const indexedDocs = useMemo(
     () => documents.filter((d) => d.status === 'indexed'),
@@ -138,6 +145,16 @@ export function Composer({
     textareaRef.current?.focus();
   };
 
+  const stageFiles = (list: FileList | null) => {
+    if (!list || list.length === 0 || !onUploadFiles || disabled || isBusy) return;
+    setReadingFiles(true);
+    void onUploadFiles(Array.from(list))
+      .then((docs) => {
+        setFailedUploads((prev) => [...prev, ...docs.filter((d) => d.status === 'parse_failed')]);
+      })
+      .finally(() => setReadingFiles(false));
+  };
+
   const handleFormSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (isBusy || disabled) return;
@@ -155,9 +172,31 @@ export function Composer({
     <form
       ref={formRef}
       onSubmit={handleFormSubmit}
-      className="relative astryx-composer shadow-none px-4 pt-3 pb-2.5"
+      onDragOver={(e: DragEvent<HTMLFormElement>) => {
+        if (!onUploadFiles) return;
+        e.preventDefault();
+        setIsDragging(true);
+      }}
+      onDragLeave={() => setIsDragging(false)}
+      onDrop={(e: DragEvent<HTMLFormElement>) => {
+        if (!onUploadFiles) return;
+        e.preventDefault();
+        setIsDragging(false);
+        stageFiles(e.dataTransfer.files);
+      }}
+      className={`relative astryx-composer shadow-none px-4 pt-3 pb-2.5 ${
+        isDragging ? 'border-accent bg-subtle/80' : ''
+      }`}
       noValidate
     >
+      {onUploadFiles && (
+        <HiddenFileInput
+          id="composer-file-input"
+          label="Attach files"
+          onFiles={stageFiles}
+          disabled={disabled || isBusy || readingFiles}
+        />
+      )}
       {/* Floating Astryx @ File Mention Popover */}
       {menuOpen && (
         <div
@@ -266,6 +305,40 @@ export function Composer({
         </div>
       )}
 
+      {(readingFiles || failedUploads.length > 0) && (
+        <div className="flex flex-wrap gap-1.5 pb-2" aria-live="polite">
+          {readingFiles && (
+            <span className="inline-flex items-center rounded-lg border border-hairline bg-subtle px-2.5 py-1 text-xs text-muted">
+              Reading files on this device…
+            </span>
+          )}
+          {failedUploads.map((file) => (
+            <span
+              key={file.id}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-danger/35 bg-ember-hush px-2.5 py-1 text-xs text-danger max-w-full"
+              title={file.parseError}
+            >
+              <FileIcon size={13} className="shrink-0" />
+              <span className="truncate max-w-[140px]" translate="no">
+                {file.name}
+              </span>
+              <span className="font-mono text-[11px] shrink-0 tabular-nums">
+                {formatBytes(file.sizeBytes)}
+              </span>
+              <span className="text-[11px] shrink-0">can’t read</span>
+              <button
+                type="button"
+                onClick={() => setFailedUploads((prev) => prev.filter((item) => item.id !== file.id))}
+                aria-label={`Dismiss ${file.name}`}
+                className="inline-flex items-center justify-center h-4 w-4 rounded bg-transparent border-0 cursor-pointer text-danger"
+              >
+                <CloseIcon size={11} />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
       <textarea
         ref={textareaRef}
         id="assistant-question-input"
@@ -313,10 +386,9 @@ export function Composer({
         }}
         disabled={disabled}
         placeholder={
-          placeholder ??
-          (companyName
-            ? `Message ${assistantName} or type @ to mention a file…`
-            : `Message ${assistantName} or type @ to mention a file…`)
+          isDragging
+            ? 'Release to add files…'
+            : (placeholder ?? `Message ${assistantName} or type @ to mention a file…`)
         }
         aria-describedby={errorText ? 'composer-error' : undefined}
         className="w-full bg-transparent border-0 px-1 pb-2 text-[15px] text-ink placeholder:text-smoke resize-none focus:outline-none min-h-[52px]"
@@ -330,6 +402,15 @@ export function Composer({
 
       <div className="flex items-center justify-between gap-2 pt-1">
         <div className="flex items-center gap-1.5 flex-wrap">
+          {onUploadFiles && (
+            <label
+              htmlFor="composer-file-input"
+              className="btn-press inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-full border border-hairline bg-subtle text-muted hover:text-ink hover:border-edge text-xs font-medium cursor-pointer whitespace-nowrap"
+            >
+              <PaperclipIcon size={14} />
+              <span>Attach</span>
+            </label>
+          )}
           <button
             type="button"
             onClick={() => {

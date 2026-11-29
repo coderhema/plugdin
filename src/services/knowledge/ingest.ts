@@ -3,7 +3,43 @@ import { chunkText, tokenize } from './text';
 import type { Chunk } from './types';
 
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
+export const MAX_LIBRARY_BYTES = 250 * 1024 * 1024;
 const CHARS_PER_PAGE = 3000;
+
+/** Extensions and MIME types accepted by the file picker (Android needs both). */
+export const ACCEPT_ATTR = [
+  '.pdf',
+  '.txt',
+  '.md',
+  '.markdown',
+  '.csv',
+  '.tsv',
+  '.docx',
+  'application/pdf',
+  'text/plain',
+  'text/markdown',
+  'text/csv',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+].join(',');
+
+const MIME_TO_EXT: Record<string, string> = {
+  'application/pdf': 'pdf',
+  'text/plain': 'txt',
+  'text/markdown': 'md',
+  'text/csv': 'csv',
+  'text/tab-separated-values': 'tsv',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/msword': 'doc',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/heic': 'heic',
+  'image/heif': 'heif',
+};
+
+const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic', 'heif', 'bmp', 'tif', 'tiff']);
 
 export interface IngestResult {
   doc: KnowledgeDocument;
@@ -14,8 +50,11 @@ function newId(): string {
   return `doc-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 6)}`;
 }
 
-function extOf(name: string): string {
-  return name.split('.').pop()?.toLowerCase() ?? '';
+function extOf(name: string, mime = ''): string {
+  const fromName = name.includes('.') ? name.split('.').pop()?.toLowerCase() ?? '' : '';
+  if (fromName && fromName !== name.toLowerCase()) return fromName;
+  const cleanMime = mime.split(';')[0].trim().toLowerCase();
+  return MIME_TO_EXT[cleanMime] ?? fromName;
 }
 
 function typeOf(ext: string): DocType {
@@ -149,14 +188,51 @@ export function csvToParts(text: string, delimiter = ','): { locator: string; te
   return parts;
 }
 
+async function readDocx(file: File): Promise<IngestResult> {
+  const mammoth = await import('mammoth');
+  const arrayBuffer = await file.arrayBuffer();
+  // Browser build of mammoth accepts arrayBuffer; the Node build wants a Buffer.
+  const input =
+    typeof Buffer !== 'undefined'
+      ? { arrayBuffer, buffer: Buffer.from(arrayBuffer) }
+      : { arrayBuffer };
+  const result = await mammoth.extractRawText(input);
+  const text = (result.value ?? '').trim();
+  if (text.length < 20) {
+    return failed(file, 'docx', 'This Word file has almost no readable text. Try exporting it as a PDF or a .txt file.');
+  }
+  const pieces = chunkText(text);
+  return succeeded(
+    file,
+    'docx',
+    Math.max(1, Math.ceil(text.length / CHARS_PER_PAGE)),
+    pieces.map((t, i) => ({ locator: `part ${i + 1}`, text: t }))
+  );
+}
+
+async function openPdf(pdfjs: typeof import('pdfjs-dist'), data: Uint8Array) {
+  try {
+    return await pdfjs.getDocument({ data }).promise;
+  } catch {
+    // Some browsers fail the module worker. Retry on the main thread.
+    return await pdfjs.getDocument({ data, useWorkerFetch: false, isEvalSupported: false, disableWorker: true } as Parameters<typeof pdfjs.getDocument>[0]).promise;
+  }
+}
+
 async function readPdf(file: File): Promise<IngestResult> {
   const pdfjs = await import('pdfjs-dist');
-  const worker = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
-  pdfjs.GlobalWorkerOptions.workerSrc = worker;
+  if (typeof window !== 'undefined') {
+    const worker = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
+    const workerSrc =
+      typeof worker === 'string' && worker.startsWith('/')
+        ? new URL(worker, window.location.origin).href
+        : worker;
+    pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+  }
   const data = new Uint8Array(await file.arrayBuffer());
   let pdf;
   try {
-    pdf = await pdfjs.getDocument({ data }).promise;
+    pdf = await openPdf(pdfjs, data);
   } catch (err) {
     const msg = err instanceof Error ? err.message : '';
     if (/password/i.test(msg)) return failed(file, 'pdf', 'This PDF is password protected. Remove the password and add it again.');
@@ -183,10 +259,13 @@ async function readPdf(file: File): Promise<IngestResult> {
   return succeeded(file, 'pdf', pages, parts);
 }
 
-export async function ingestFile(file: File): Promise<IngestResult> {
-  const ext = extOf(file.name);
+export async function ingestFile(file: File, alreadyUsedBytes = 0): Promise<IngestResult> {
+  const ext = extOf(file.name, file.type);
   if (file.size > MAX_FILE_BYTES) {
     return failed(file, ext, 'This file is over 25 MB. Split it or add a smaller version.');
+  }
+  if (alreadyUsedBytes + file.size > MAX_LIBRARY_BYTES) {
+    return failed(file, ext, 'These files would go over the 250 MB limit for this browser. Remove a file and try again.');
   }
   try {
     if (ext === 'pdf') return await readPdf(file);
@@ -210,10 +289,14 @@ export async function ingestFile(file: File): Promise<IngestResult> {
     if (ext === 'xlsx' || ext === 'xls') {
       return failed(file, ext, 'Excel files are not read yet. In Excel choose File → Save As → CSV, then add the CSV.');
     }
-    if (ext === 'docx' || ext === 'doc') {
-      return failed(file, ext, 'Word files are not read yet. Save the document as PDF or plain text, then add that.');
+    if (ext === 'docx') return await readDocx(file);
+    if (ext === 'doc') {
+      return failed(file, ext, 'Older .doc Word files are not read. Save it as a .docx or PDF, then add that.');
     }
-    return failed(file, ext, 'This file type is not supported yet. Add a PDF, CSV, TXT or Markdown file.');
+    if (IMAGE_EXTS.has(ext)) {
+      return failed(file, ext, 'Images are not read yet. Add a PDF, Word, text or CSV file instead.');
+    }
+    return failed(file, ext, 'This file type is not supported yet. Add a PDF, Word (.docx), CSV, TXT or Markdown file.');
   } catch {
     return failed(file, ext, 'This file could not be read. Try saving it again and adding the new copy.');
   }

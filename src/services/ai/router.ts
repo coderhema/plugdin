@@ -9,7 +9,7 @@ export const DEVICE_TOKEN_BUDGET = 5000;
 /** Passages sent to the device model for a normal question. */
 export const DEVICE_PASSAGES = 4;
 /** Passages gathered when a question spans several documents. */
-export const WIDE_PASSAGES = 14;
+export const WIDE_PASSAGES = 8;
 
 const HEAVY_INTENT =
   /\b(compare|comparison|across|versus|vs\.?|summari[sz]e (?:the )?(?:full|whole|entire|all)|entire|whole (?:document|file)|every (?:file|document)|all (?:the |of the )?(?:files|documents))\b/i;

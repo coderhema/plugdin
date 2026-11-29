@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { addFiles } from '../services/knowledge/addFiles';
 import { useAi } from '../services/ai/AiProvider';
 import type { RouteDecision } from '../services/ai/types';
 import { SCENARIOS } from '../scenarios';
@@ -82,6 +83,8 @@ export function ChatWorkspace({
     updateThreadMessages,
     setThreadOrigin,
     clearThread,
+    setDocuments,
+    showToast,
   } = useAppStore();
 
   const messages = activeThread?.messages ?? [];
@@ -112,6 +115,31 @@ export function ChatWorkspace({
     );
     onConsumeQueuedMention?.();
   }, [queuedMentionDocId, onConsumeQueuedMention]);
+
+  const handleUploadFiles = useCallback(
+    async (files: File[]) => {
+      const used = documents.reduce((sum, d) => sum + d.sizeBytes, 0);
+      const added = await addFiles(files, used);
+      setDocuments((prev) => [...added, ...prev]);
+      const ok = added.filter((d) => d.status === 'indexed');
+      const failed = added.length - ok.length;
+      if (ok.length > 0) {
+        setMentionedDocIds((prev) => [...new Set([...prev, ...ok.map((d) => d.id)])]);
+      }
+      showToast({
+        message:
+          failed === 0
+            ? ok.length === 1
+              ? `Read ${ok[0].name} on this device.`
+              : `Read ${ok.length} files on this device.`
+            : ok.length === 0
+              ? `Could not read ${failed === 1 ? added[0].name : `${failed} files`}. See the note on the file.`
+              : `Read ${ok.length} file${ok.length === 1 ? '' : 's'}. ${failed} could not be read.`,
+      });
+      return added;
+    },
+    [documents, setDocuments, showToast]
+  );
 
   // Reset transient banners & abort any in-flight stream when switching threads
   useEffect(() => {
@@ -504,6 +532,7 @@ export function ChatWorkspace({
                 onSubmit={() => void submitQuestion(draft)}
                 isBusy={isStreaming}
                 onCancel={() => abortRef.current?.abort()}
+                onUploadFiles={handleUploadFiles}
               />
             </div>
           </div>
@@ -597,6 +626,7 @@ export function ChatWorkspace({
                 onSubmit={() => void submitQuestion(draft)}
                 isBusy={isStreaming}
                 onCancel={() => abortRef.current?.abort()}
+                onUploadFiles={handleUploadFiles}
               />
             </div>
           </div>

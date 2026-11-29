@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import type { Policy } from '../services/ai/types';
 import { addFiles } from '../services/knowledge/addFiles';
+import { knowledgeBase } from '../services/knowledge/knowledgeBase';
+import { HiddenFileInput } from './HiddenFileInput';
 import { useAppStore } from '../state/AppStore';
 import type { KnowledgeDocument } from '../types';
 import { formatBytes } from '../utils/format';
@@ -322,7 +324,7 @@ export function EntrySetupPage() {
       location: draft.location,
       jobLine: draft.jobLine,
       policyMode: draft.policyMode,
-      uploadedDocs: draft.uploadedDocs,
+      uploadedDocs: [...pendingFiles, ...draft.uploadedDocs].filter((d, i, arr) => arr.findIndex((x) => x.id === d.id) === i),
       useSampleData: draft.useSampleData,
       avatarSeed: draft.avatarSeed,
       scenario: scenario ?? 'business',
@@ -358,13 +360,12 @@ export function EntrySetupPage() {
         isDragging ? 'border-accent bg-subtle/80' : ''
       }`}
     >
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        className="sr-only"
-        aria-label="Drop or attach business files"
-        onChange={(e) => stageFiles(e.target.files)}
+      <HiddenFileInput
+        id="setup-file-input"
+        inputRef={fileInputRef}
+        label="Drop or attach files"
+        onFiles={stageFiles}
+        disabled={readingFiles}
       />
 
       <label htmlFor="setup-chat-input" className="sr-only">
@@ -399,9 +400,14 @@ export function EntrySetupPage() {
                 )}
                 <button
                   type="button"
-                  onClick={() =>
-                    setPendingFiles((prev) => prev.filter((item) => item.id !== file.id))
-                  }
+                  onClick={() => {
+                    void knowledgeBase.removeDocument(file.id);
+                    setPendingFiles((prev) => prev.filter((item) => item.id !== file.id));
+                    setDraft((d) => ({
+                      ...d,
+                      uploadedDocs: d.uploadedDocs.filter((item) => item.id !== file.id),
+                    }));
+                  }}
                   aria-label={`Remove ${file.name}`}
                   className="inline-flex items-center justify-center h-4 w-4 rounded text-muted hover:text-ink bg-transparent border-0 cursor-pointer"
                 >
@@ -437,14 +443,13 @@ export function EntrySetupPage() {
       />
 
       <div className="flex items-center justify-between gap-3 pt-1">
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
+        <label
+          htmlFor="setup-file-input"
           className="btn-press inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-full border border-hairline bg-subtle text-muted hover:text-ink hover:border-edge text-xs font-medium cursor-pointer whitespace-nowrap"
         >
           <PaperclipIcon size={15} />
           <span>Attach files</span>
-        </button>
+        </label>
 
         <button
           type="submit"

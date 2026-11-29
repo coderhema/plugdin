@@ -2,6 +2,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { INITIAL_DOCUMENTS } from '../../mock/documents';
 import type { Sensitivity } from '../../services/ai/types';
 import { addFiles } from '../../services/knowledge/addFiles';
+import { HiddenFileInput } from '../HiddenFileInput';
 import { knowledgeBase } from '../../services/knowledge/knowledgeBase';
 import { useAppStore } from '../../state/AppStore';
 import type { KnowledgeDocument } from '../../types';
@@ -63,7 +64,7 @@ export function FilesPanel({
   const handleUpload = (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setReading(true);
-    void addFiles(Array.from(files))
+    void addFiles(Array.from(files), totalBytes)
       .then((added) => {
         setDocuments((prev) => [...added, ...prev]);
         setFilter('all');
@@ -83,7 +84,7 @@ export function FilesPanel({
       .finally(() => setReading(false));
   };
 
-  const handleDrop = (e: DragEvent<HTMLButtonElement>) => {
+  const handleDrop = (e: DragEvent<HTMLLabelElement>) => {
     e.preventDefault();
     setIsDragging(false);
     handleUpload(e.dataTransfer.files);
@@ -153,22 +154,20 @@ export function FilesPanel({
       <div className="space-y-1">
         <h2 className="astryx-heading-2 text-ink">Add the files your assistant reads</h2>
         <p className="astryx-supporting">
-          PDF, CSV, TXT and Markdown are read in this browser and stay here. Mark a file <strong className="font-medium text-ink">Confidential</strong> to keep it off the cloud.
+          PDF, Word (.docx), CSV, TXT and Markdown are read in this browser and stay here. Mark a file <strong className="font-medium text-ink">Confidential</strong> to keep it off the cloud.
         </p>
       </div>
 
       {/* No-code Drag & Drop Upload Zone */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        className="sr-only"
-        aria-label="Upload company files"
-        onChange={(e) => handleUpload(e.target.files)}
+      <HiddenFileInput
+        id="files-panel-upload"
+        inputRef={fileInputRef}
+        label="Upload files"
+        onFiles={handleUpload}
+        disabled={reading}
       />
-      <button
-        type="button"
-        onClick={() => fileInputRef.current?.click()}
+      <label
+        htmlFor="files-panel-upload"
         onDragOver={(e) => {
           e.preventDefault();
           setIsDragging(true);
@@ -188,7 +187,7 @@ export function FilesPanel({
           {reading ? 'Reading files on this device…' : isDragging ? 'Release to add files' : 'Drop files here or click to upload'}
         </span>
         <span className="block text-xs text-muted mt-0.5">
-          PDF, CSV, TXT or Markdown · Read on this device ({formatBytes(totalBytes)} of 250&nbsp;MB)
+          PDF, Word, CSV, TXT or Markdown · Read on this device ({formatBytes(totalBytes)} of 250&nbsp;MB)
         </span>
         <span
           aria-hidden="true"
@@ -196,7 +195,7 @@ export function FilesPanel({
         >
           <span className="block h-full bg-accent rounded-full" style={{ width: `${usedPct}%` }} />
         </span>
-      </button>
+      </label>
 
       {/* Quick Filters + Search */}
       <div className="space-y-2.5">

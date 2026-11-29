@@ -79,15 +79,15 @@ npx firebase-tools deploy --only hosting
 
 - React 19, TypeScript and Vite, with Tailwind CSS 4
 - Firebase JS SDK (AI Logic hybrid inference and optional App Check)
-- pdf.js for in-browser PDF text, BM25 retrieval, IndexedDB for on-device storage
+- pdf.js and mammoth for in-browser PDF and Word (.docx) text, BM25 retrieval, IndexedDB for on-device storage
 - Firebase Hosting for the static build
 - A small zero-dependency Node stdio MCP server you can download from the MCP panel
 
 ## What is real and what is not yet
 
-**Real:** file reading and storage on this device, BM25 retrieval, routing and the Confidential / Private / device-only rules, Firebase AI Logic hybrid calls (verified live: cloud answers, SDK-reported origin badge, citations), per-answer origin badge, and an offline app shell. App Check is wired in code, but has not been verified against a project that enforces it.
+**Real:** file reading and storage on this device (PDF, Word .docx, CSV, TXT, Markdown), chunking (~500–800 tokens with overlap) into IndexedDB, BM25 retrieval of the top-k chunks into the prompt, on-answer citations (file name and page or part), routing and the Confidential / Private / device-only rules, Firebase AI Logic hybrid calls (verified live: cloud answers, SDK-reported origin badge, citations), per-answer origin badge, and an offline app shell. App Check is wired in code, but has not been verified against a project that enforces it. The Firebase AI Logic web SDK does not yet expose embeddings, so retrieval is local BM25. Confidential file text is never sent off-device for indexing or embedding.
 
-**Not yet:** Excel and Word files (the UI says so and suggests CSV or PDF), scanned PDFs (no OCR), Drive / Email / Website connectors (shown as previews), team accounts and hosted API keys (the Team, API key and MCP access-key screens are interface mock-ups), and webhook tools (the test console does not call your URL).
+**Not yet:** Excel files (the UI says so and suggests CSV), older `.doc` Word files, images and scanned PDFs (no OCR), Drive / Email / Website connectors (shown as previews), team accounts and hosted API keys (the Team, API key and MCP access-key screens are interface mock-ups), and webhook tools (the test console does not call your URL).
 
 ## Local MCP server download
 
@@ -97,7 +97,7 @@ The MCP panel can download `plugdin-mcp-<company>.zip`: a zero-dependency Node 1
 
 ```
 src/services/ai/          router, prompts, HybridAiService, Firebase + extractive backends, demo MockAiService
-src/services/knowledge/   ingest (pdf/csv/txt), chunking, BM25, IndexedDB store
+src/services/knowledge/   ingest (pdf/docx/csv/txt), chunking, BM25, IndexedDB store
 src/sample/               text behind the sample workspace
 src/mcp/                  downloadable local MCP server
 src/__tests__/            vitest
