@@ -511,11 +511,11 @@ export function WorkspacePage() {
           aria-label="Files, routing rules, MCP, and team"
           className={`${activeView !== 'ask' ? 'flex' : 'hidden'} ${
             inspectorOpen ? 'xl:flex' : 'xl:hidden'
-          } relative flex-col flex-1 xl:flex-none min-w-0 min-h-0 xl:w-[392px] xl:shrink-0 bg-surface sm:rounded-2xl sm:border sm:border-hairline overflow-hidden`}
+          } workspace-panel relative flex-col flex-1 xl:flex-none min-w-0 min-h-0 xl:w-[440px] xl:shrink-0 bg-surface sm:rounded-2xl sm:border sm:border-hairline overflow-hidden`}
         >
           {/* Panel Header Tabs */}
           <div className="flex items-center justify-between gap-2 px-3 h-12 shrink-0 border-b border-hairline">
-            <div role="tablist" aria-label="Workspace panels" className="flex items-center gap-0.5 overflow-x-auto">
+            <div role="tablist" aria-label="Workspace panels" className="panel-tablist">
               {SIDE_TABS.map((tab) => {
                 const Icon = tab.icon;
                 const active = sideTab === tab.id;
@@ -526,14 +526,15 @@ export function WorkspacePage() {
                     role="tab"
                     aria-selected={active}
                     onClick={() => selectPanel(tab.id)}
-                    className={`btn-press inline-flex items-center gap-1.5 min-h-[32px] px-2.5 rounded-lg text-xs cursor-pointer border-0 whitespace-nowrap shrink-0 ${
+                    className={`panel-tab btn-press inline-flex items-center gap-1.5 min-h-[32px] px-2 rounded-lg text-xs cursor-pointer border-0 ${
                       active
-                        ? 'bg-graphite text-ink font-semibold'
+                        ? 'bg-graphite text-ink font-medium'
                         : 'bg-transparent text-muted hover:text-ink hover:bg-subtle font-medium'
                     }`}
+                    title={tab.label}
                   >
-                    <Icon size={14} filled={active} />
-                    <span>{tab.label}</span>
+                    <Icon size={14} filled={active} className="shrink-0" />
+                    <span className="panel-tab-label">{tab.label}</span>
                   </button>
                 );
               })}

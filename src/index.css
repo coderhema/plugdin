@@ -723,6 +723,123 @@
 
 
 /* File picker: do not use sr-only clip/1px overflow, which blocks the picker on some Android Chromes. */
+
+/* Workspace inspector tab bar — labels collapse before a scrollbar appears. */
+.workspace-panel {
+  container-type: inline-size;
+  container-name: workspace-panel;
+}
+
+.panel-tablist {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0%;
+  min-width: 0;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.panel-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+}
+
+.panel-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container workspace-panel (max-width: 460px) {
+  .panel-tab {
+    flex: 0 0 auto;
+    width: 36px;
+    min-width: 36px;
+    padding-inline: 0;
+    gap: 0;
+  }
+  .panel-tab-label {
+    display: none;
+  }
+}
+
+/* Files dropzone — full rounded dashed hairline that does not clip. */
+.file-dropzone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 1.15rem 1rem;
+  text-align: center;
+  cursor: pointer;
+  overflow: visible;
+  border-radius: 16px;
+  background-color: var(--plg-bg-subtle);
+  color: var(--plg-text-primary);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.file-dropzone-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  color: color-mix(in srgb, var(--plg-text-primary) 22%, transparent);
+}
+
+.file-dropzone-frame rect {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  rx: 16;
+  ry: 16;
+  width: calc(100% - 1px);
+  height: calc(100% - 1px);
+}
+
+.file-dropzone:hover,
+.file-dropzone:focus-visible {
+  background-color: color-mix(in srgb, var(--plg-bg-subtle) 70%, var(--plg-bg-surface));
+  outline: none;
+}
+
+.file-dropzone:focus-visible {
+  box-shadow: 0 0 0 2px var(--plg-bg-body), 0 0 0 3px var(--plg-border-focus);
+}
+
+.file-dropzone.is-dragging {
+  background-color: var(--plg-bg-muted);
+}
+
+.file-dropzone.is-dragging .file-dropzone-frame {
+  color: var(--plg-text-primary);
+}
+
+.file-dropzone.is-reading {
+  cursor: progress;
+  opacity: 0.72;
+}
+
+.file-dropzone-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-bottom: 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid var(--plg-border);
+  background-color: var(--plg-bg-surface);
+  color: var(--plg-text-primary);
+}
+
 .plugdin-file-input {
   position: absolute;
   width: 1px;
