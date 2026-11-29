@@ -1,6 +1,13 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { detectActionKinds, looksLikeAction } from '../services/actions/detect';
-import { parseEventTime } from '../services/actions/dates';
+import {
+  dateTimeInputsToIso,
+  formatEventRange,
+  formatHistoryTime,
+  formatIsoInText,
+  isoToDateInput,
+  parseEventTime,
+} from '../services/actions/dates';
 import { executeStep, resetLocalActions, getLocalActions } from '../services/actions/execute';
 import { applyStepEdits, planActions } from '../services/actions/plan';
 import { plannerSafeContext, redactExcerpt } from '../services/actions/redact';
@@ -62,6 +69,7 @@ describe('heuristic planner', () => {
       documents: [{ id: 'doc-1', name: 'policy.pdf', sensitivity: 'internal' }],
       team: [{ name: 'Amaka', email: 'amaka@example.com' }],
       now: new Date('2026-11-25T09:00:00Z'),
+      timeZone: 'Africa/Lagos',
       allowCloudPlanner: false,
     });
     expect(plan).not.toBeNull();
@@ -135,6 +143,9 @@ describe('executeStep dry-run', () => {
       expect(event.ok).toBe(true);
       expect(event.dryRun).toBe(true);
       expect(event.summary).toMatch(/Preview, not sent/);
+      expect(event.summary).toMatch(/Fri, Nov 27/);
+      expect(event.summary).toMatch(/10:00/);
+      expect(event.summary).not.toMatch(/2026-11-27T10:00:00/);
       expect(calls).toEqual([]);
 
       const draft = await executeStep(
@@ -191,5 +202,86 @@ describe('explainAuthError', () => {
     const message = explainAuthError({ code: 'auth/internal-error', message: 'CONFIGURATION_NOT_FOUND' });
     expect(message).toMatch(/Google sign-in is not set up/i);
     expect(message).toMatch(/Authentication/);
+  });
+});
+
+describe('friendly date formatting', () => {
+  const now = new Date('2026-11-25T09:00:00Z'); // Wed 10:00 WAT
+
+  it('collapses a same-day range and labels Africa/Lagos as WAT', () => {
+    const label = formatEventRange(
+      '2026-12-04T10:00:00+01:00',
+      '2026-12-04T10:30:00+01:00',
+      'Africa/Lagos',
+      now
+    );
+    expect(label).toBe('Fri, Dec 4 · 10:00 – 10:30 AM WAT');
+  });
+
+  it('keeps both meridiems when a same-day range crosses noon', () => {
+    const label = formatEventRange(
+      '2026-12-04T10:00:00+01:00',
+      '2026-12-04T13:00:00+01:00',
+      'Africa/Lagos',
+      now
+    );
+    expect(label).toBe('Fri, Dec 4 · 10:00 AM – 1:00 PM WAT');
+  });
+
+  it('keeps both dates for an overnight range', () => {
+    const label = formatEventRange(
+      '2026-12-04T22:00:00+01:00',
+      '2026-12-05T02:00:00+01:00',
+      'Africa/Lagos',
+      now
+    );
+    expect(label).toBe('Fri, Dec 4 · 10:00 PM WAT – Sat, Dec 5 · 2:00 AM WAT');
+  });
+
+  it('uses Today and Yesterday for history timestamps', () => {
+    const clock = new Date('2026-11-29T12:00:00+01:00');
+    expect(formatHistoryTime('2026-11-29T11:42:00+01:00', clock, 'Africa/Lagos')).toBe('Today, 11:42 AM');
+    expect(formatHistoryTime('2026-11-28T15:10:00+01:00', clock, 'Africa/Lagos')).toBe('Yesterday, 3:10 PM');
+    expect(formatHistoryTime('2026-11-27T10:00:00+01:00', clock, 'Africa/Lagos')).toBe('Fri, Nov 27, 10:00 AM');
+  });
+
+  it('replaces raw ISO ranges inside a sentence', () => {
+    const text = formatIsoInText(
+      'Would create “Standup” at 2026-11-27T10:00:00+01:00 – 2026-11-27T11:00:00+01:00 (Africa/Lagos).',
+      'Africa/Lagos',
+      now
+    );
+    expect(text).toBe('Would create “Standup” at Fri, Nov 27 · 10:00 – 11:00 AM WAT.');
+  });
+
+  it('round-trips date and time inputs to a zoned ISO string', () => {
+    const iso = dateTimeInputsToIso('2026-11-27', '10:00', 'Africa/Lagos');
+    expect(iso).toBe('2026-11-27T10:00:00+01:00');
+    expect(isoToDateInput(iso, 'Africa/Lagos')).toEqual({ date: '2026-11-27', time: '10:00' });
+  });
+
+  it('parses Friday 10am in America/New_York as the next Friday with the correct offset', () => {
+    // Wednesday 25 Nov 2026 23:00 UTC = 18:00 EST
+    const nyNow = new Date('2026-11-25T23:00:00Z');
+    const parsed = parseEventTime('Friday 10am', nyNow, 'America/New_York');
+    expect(parsed?.start).toBe('2026-11-27T10:00:00-05:00');
+    expect(parsed?.end).toBe('2026-11-27T11:00:00-05:00');
+    expect(parsed?.timeZone).toBe('America/New_York');
+  });
+});
+
+describe('planner timezone', () => {
+  it('resolves Friday 10am in the requested zone when planning a meeting', async () => {
+    const plan = await planActions({
+      question: 'Schedule a meeting Friday 10am',
+      documents: [],
+      now: new Date('2026-11-25T23:00:00Z'),
+      timeZone: 'America/New_York',
+      allowCloudPlanner: false,
+    });
+    const event = plan?.steps.find((s) => s.kind === 'create_calendar_event');
+    expect(event?.args.start).toBe('2026-11-27T10:00:00-05:00');
+    expect(event?.args.end).toBe('2026-11-27T11:00:00-05:00');
+    expect(event?.args.timeZone).toBe('America/New_York');
   });
 });

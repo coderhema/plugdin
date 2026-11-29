@@ -1,6 +1,7 @@
 import { ConnectGoogleButton } from './ConnectGoogleButton';
 import { useActionLog } from '../state/actionLog';
 import { useGoogleSession } from '../services/google/GoogleSession';
+import { formatHistoryTime, formatIsoInText } from '../services/actions/dates';
 import { ACTION_TITLES } from '../services/actions/types';
 
 export function ActionLogPanel() {
@@ -50,17 +51,12 @@ export function ActionLogPanel() {
                 <p className="text-[12px] font-medium text-ink truncate">
                   {ACTION_TITLES[entry.result.kind] ?? entry.result.kind}
                 </p>
-                <time className="text-[10px] font-mono text-smoke shrink-0" dateTime={entry.at}>
-                  {new Date(entry.at).toLocaleString('en-GB', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    day: 'numeric',
-                    month: 'short',
-                  })}
+                <time className="text-[10px] text-smoke shrink-0" dateTime={entry.at}>
+                  {formatHistoryTime(entry.at)}
                 </time>
               </div>
               <p className="text-[11px] text-muted line-clamp-1">{entry.question}</p>
-              <p className="text-[11px] text-ink/90 leading-snug line-clamp-2">{entry.result.summary}</p>
+              <p className="text-[11px] text-ink/90 leading-snug line-clamp-2">{formatIsoInText(entry.result.summary)}</p>
               <div className="flex items-center gap-2">
                 {entry.dryRun && <span className="action-chip">Preview, not sent</span>}
                 {entry.result.links[0] && (

@@ -1,6 +1,6 @@
 import type { KnowledgeDocument, TeamMember } from '../../types';
 import { detectActionKinds, looksLikeAction } from './detect';
-import { parseEventTime } from './dates';
+import { guessTimeZone, parseEventTime, parseIso, ensureZonedIso } from './dates';
 import { plannerSafeContext } from './redact';
 import {
   ACTION_TITLES,
@@ -19,8 +19,14 @@ export interface PlanContext {
   mentionedDocIds?: string[];
   team?: Pick<TeamMember, 'name' | 'email'>[];
   now?: Date;
+  /** IANA timezone used to resolve phrases like "Friday 10am". Defaults to the environment zone. */
+  timeZone?: string;
   /** When false, skip the cloud function-calling planner (tests, offline). */
   allowCloudPlanner?: boolean;
+}
+
+function planZone(ctx: PlanContext): string {
+  return ctx.timeZone || guessTimeZone();
 }
 
 let stepSeq = 0;
@@ -86,7 +92,7 @@ function heuristicSteps(ctx: PlanContext): ActionStep[] {
 
   for (const kind of kinds) {
     if (kind === 'create_calendar_event') {
-      const when = parseEventTime(q, ctx.now);
+      const when = parseEventTime(q, ctx.now, planZone(ctx));
       const whoMatch = q.match(/\bwith\s+([^,.]+?)(?=\s+(?:on|at|this|tomorrow|friday|monday|tuesday|wednesday|thursday|saturday|sunday|\d)|[,.]|$)/i);
       const who = whoMatch ? whoMatch[1].trim() : '';
       const attendees = emailsFromTeam(who || 'team', ctx.team);
@@ -102,7 +108,7 @@ function heuristicSteps(ctx: PlanContext): ActionStep[] {
             title,
             start: when?.start ?? '',
             end: when?.end ?? '',
-            timeZone: when?.timeZone ?? 'Africa/Lagos',
+            timeZone: when?.timeZone ?? planZone(ctx),
             attendees,
             description: q,
           },
@@ -176,7 +182,7 @@ function heuristicSteps(ctx: PlanContext): ActionStep[] {
       );
     } else if (kind === 'create_task') {
       const title = q.replace(/^(please\s+)?(add|create|make|set)\s+(a\s+)?(task|to-?do|reminder)\s*(to|for)?\s*/i, '').trim() || q;
-      const due = parseEventTime(q, ctx.now);
+      const due = parseEventTime(q, ctx.now, planZone(ctx));
       steps.push(
         step(
           kind,
@@ -222,6 +228,32 @@ function extractDriveQuery(question: string): string {
   return (m?.[1] || question).replace(/\s+in\s+(?:my\s+)?(?:google\s+)?drive\b/i, '').trim();
 }
 
+
+function normalizeTimeArgs(args: Record<string, string>, ctx: PlanContext): Record<string, string> {
+  const zone = args.timeZone || planZone(ctx);
+  const next = { ...args };
+  const fix = (key: 'start' | 'end' | 'due') => {
+    const value = next[key];
+    if (!value) return;
+    if (parseIso(value)) {
+      next[key] = ensureZonedIso(value, zone);
+      return;
+    }
+    const parsed = parseEventTime(value, ctx.now, zone);
+    if (parsed) {
+      next[key] = key === 'end' ? parsed.end : parsed.start;
+      if (key === 'start' && !next.end) next.end = parsed.end;
+    }
+  };
+  if (next.start || next.end || next.due) {
+    next.timeZone = zone;
+    fix('start');
+    fix('end');
+    fix('due');
+  }
+  return next;
+}
+
 function stepsFromFunctionCalls(
   calls: { name: string; args: Record<string, unknown> }[],
   ctx: PlanContext
@@ -233,10 +265,11 @@ function stepsFromFunctionCalls(
     const kind = call.name as ActionKind;
     if (!(kind in ACTION_TITLES)) continue;
     const raw = call.args ?? {};
-    const args: Record<string, string> = {};
+    let args: Record<string, string> = {};
     for (const [k, v] of Object.entries(raw)) {
       args[k] = typeof v === 'string' ? v : Array.isArray(v) ? v.map(String).join(', ') : String(v ?? '');
     }
+    args = normalizeTimeArgs(args, ctx);
     const details = Object.entries(args)
       .filter(([, v]) => v)
       .slice(0, 6)

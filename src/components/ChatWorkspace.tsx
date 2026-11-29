@@ -4,6 +4,7 @@ import { useAi } from '../services/ai/AiProvider';
 import { CloudConsentError, JobBlockedError } from '../services/ai/errors';
 import type { RouteDecision } from '../services/ai/types';
 import { applyStepEdits, looksLikeAction, planActions } from '../services/actions/plan';
+import { guessTimeZone } from '../services/actions/dates';
 import { executeStep } from '../services/actions/execute';
 import type { ActionPlan } from '../services/actions/types';
 import { useGoogleSession } from '../services/google/GoogleSession';
@@ -253,6 +254,7 @@ export function ChatWorkspace({
             mentionedDocIds: docIds,
             team,
             now: new Date(),
+            timeZone: guessTimeZone(),
           });
           if (controller.signal.aborted) throw new DOMException('Request cancelled.', 'AbortError');
           if (plan) {

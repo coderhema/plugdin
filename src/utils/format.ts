@@ -1,14 +1,10 @@
+import { formatHistoryTime } from '../services/actions/dates';
+
 const numberFmt = new Intl.NumberFormat('en-NG');
 const shortDateFmt = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
-});
-const dateTimeFmt = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
 });
 
 export function formatNumber(n: number): string {
@@ -26,7 +22,7 @@ export function formatDateTime(iso: string | null): string {
   if (!iso) return 'Never';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return dateTimeFmt.format(d);
+  return formatHistoryTime(iso);
 }
 
 export function formatBytes(bytes: number): string {

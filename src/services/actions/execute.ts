@@ -1,6 +1,7 @@
 import type { KnowledgeDocument } from '../../types';
 import { retrievePassages } from '../knowledge/retrieve';
 import { redactExcerpt } from './redact';
+import { ensureZonedIso, formatEventRange, formatFriendlyInstant, guessTimeZone } from './dates';
 import type { ActionResult, ActionStep } from './types';
 
 export interface ExecuteOptions {
@@ -75,16 +76,18 @@ export async function executeStep(step: ActionStep, opts: ExecuteOptions): Promi
   try {
     if (step.kind === 'create_calendar_event') {
       const title = step.args.title || 'Meeting';
-      const start = step.args.start;
-      const end = step.args.end || start;
+      const timeZone = step.args.timeZone || guessTimeZone();
+      const start = step.args.start ? ensureZonedIso(step.args.start, timeZone) : '';
+      const end = step.args.end ? ensureZonedIso(step.args.end, timeZone) : start;
       if (!start) {
         return result(step, { ok: false, summary: 'Set a start time before approving.', error: 'missing_start', dryRun });
       }
+      const when = formatEventRange(start, end, timeZone, opts.now);
       if (!runLive) {
         return result(step, {
           ok: true,
           dryRun: true,
-          summary: `Preview, not sent. Would create “${title}” on Google Calendar at ${start}.`,
+          summary: `Preview, not sent. Would create “${title}” on Google Calendar for ${when}.`,
           links: [{ label: 'Google Calendar', href: 'https://calendar.google.com/' }],
         });
       }
@@ -93,7 +96,7 @@ export async function executeStep(step: ActionStep, opts: ExecuteOptions): Promi
         title,
         start,
         end,
-        timeZone: step.args.timeZone || 'Africa/Lagos',
+        timeZone,
         description: step.args.description,
         location: step.args.location,
         attendeeEmails: (step.args.attendees || '')
@@ -251,11 +254,15 @@ export async function executeStep(step: ActionStep, opts: ExecuteOptions): Promi
 
     if (step.kind === 'create_task') {
       const title = step.args.title || 'Task';
-      localStore.tasks.push({ title, due: step.args.due || '', at: new Date().toISOString() });
+      const due = step.args.due
+        ? ensureZonedIso(step.args.due, step.args.timeZone || guessTimeZone())
+        : '';
+      localStore.tasks.push({ title, due, at: new Date().toISOString() });
+      const dueLabel = due ? ` Due ${formatFriendlyInstant(due, step.args.timeZone || guessTimeZone(), opts.now)}.` : '';
       return result(step, {
         ok: true,
         dryRun: false,
-        summary: `Saved the task “${title}” on this device.`,
+        summary: `Saved the task “${title}” on this device.${dueLabel}`,
       });
     }
 

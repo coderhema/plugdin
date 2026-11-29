@@ -1,4 +1,14 @@
 import { useState } from 'react';
+import {
+  dateTimeInputsToIso,
+  formatEventRange,
+  formatFriendlyInstant,
+  formatInZone,
+  formatIsoInText,
+  guessTimeZone,
+  isoToDateInput,
+  parseIso,
+} from '../services/actions/dates';
 import type { ActionResult, ActionStep } from '../services/actions/types';
 import { ChevronDownIcon, LockIcon } from './Icons';
 
@@ -11,12 +21,63 @@ interface ActionConfirmCardProps {
   onCancel: () => void;
 }
 
+const FIELD_INPUT =
+  'w-full text-[13px] rounded-md border border-hairline bg-transparent px-2 py-1.5 text-ink';
+
+function stepZone(step: ActionStep): string {
+  return step.args.timeZone || guessTimeZone();
+}
+
+function displayField(step: ActionStep, field: ActionStep['details'][number]): { label: string; value: string } {
+  if (field.key === 'start' && step.args.start) {
+    return {
+      label: step.args.end ? 'When' : 'Starts',
+      value: formatEventRange(step.args.start, step.args.end, stepZone(step)),
+    };
+  }
+  if (field.key === 'due' && (step.args.due || field.value)) {
+    return { label: field.label, value: formatFriendlyInstant(step.args.due || field.value, stepZone(step)) };
+  }
+  return { label: field.label, value: formatIsoInText(field.value) || '—' };
+}
+
+function visibleDetails(step: ActionStep): ActionStep['details'] {
+  return step.details.filter((d) => {
+    if (d.key === 'end' && step.args.start) return false;
+    if (d.key === 'timeZone') return false;
+    return true;
+  });
+}
+
 function summaryLine(step: ActionStep): string {
+  if (step.args.start) {
+    const when = formatEventRange(step.args.start, step.args.end, stepZone(step));
+    const title = step.args.title || step.details.find((d) => d.key === 'title')?.value;
+    return [title, when].filter(Boolean).join(' · ');
+  }
+  if (step.args.due) {
+    const title = step.args.title || step.details.find((d) => d.key === 'title')?.value;
+    return [title, formatFriendlyInstant(step.args.due, stepZone(step))].filter(Boolean).join(' · ');
+  }
   return step.details
-    .map((d) => d.value)
+    .map((d) => formatIsoInText(d.value))
     .filter((v) => v && v !== '—')
     .slice(0, 2)
     .join(' · ');
+}
+
+function isMultiline(key: string): boolean {
+  return key === 'body' || key === 'description' || key === 'values';
+}
+
+function isTimeKey(key: string): boolean {
+  return key === 'start' || key === 'end' || key === 'due';
+}
+
+function nextDayIso(iso: string, timeZone: string): string {
+  const date = parseIso(iso);
+  if (!date) return iso;
+  return formatInZone(new Date(date.getTime() + 24 * 60 * 60 * 1000), timeZone);
 }
 
 export function ActionConfirmCard({
@@ -27,6 +88,7 @@ export function ActionConfirmCard({
   onApprove,
   onCancel,
 }: ActionConfirmCardProps) {
+  const zone = stepZone(step);
   const [editing, setEditing] = useState(false);
   const [edits, setEdits] = useState<Record<string, string>>(() =>
     Object.fromEntries(step.details.map((d) => [d.key, step.args[d.key] ?? d.value]))
@@ -34,10 +96,63 @@ export function ActionConfirmCard({
   const [includeRedacted, setIncludeRedacted] = useState(step.includeRedacted);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
+  const startParts = isoToDateInput(edits.start || step.args.start || '', zone);
+  const endParts = isoToDateInput(edits.end || step.args.end || '', zone);
+  const dueParts = isoToDateInput(edits.due || step.args.due || '', zone);
+  const [eventDate, setEventDate] = useState(startParts?.date ?? dueParts?.date ?? '');
+  const [startTime, setStartTime] = useState(startParts?.time ?? '');
+  const [endTime, setEndTime] = useState(endParts?.time ?? '');
+  const [dueTime, setDueTime] = useState(dueParts?.time ?? '');
+
   const done = step.status === 'done' || step.status === 'error' || Boolean(result);
   const cancelled = step.status === 'cancelled';
   const showFields = editing || detailsOpen;
-  const lead = summaryLine(step);
+  const lead = summaryLine({ ...step, args: { ...step.args, ...edits } });
+  const calendar = step.kind === 'create_calendar_event';
+  const task = step.kind === 'create_task';
+
+  const setArg = (key: string, value: string) => setEdits((prev) => ({ ...prev, [key]: value }));
+
+  const applyEventTimes = (date: string, start: string, end: string) => {
+    if (!date || !start) return;
+    const startIso = dateTimeInputsToIso(date, start, zone);
+    let endIso = end ? dateTimeInputsToIso(date, end, zone) : '';
+    const startAt = parseIso(startIso);
+    const endAt = parseIso(endIso);
+    if (startIso && endIso && startAt && endAt && endAt.getTime() <= startAt.getTime()) {
+      endIso = nextDayIso(endIso, zone);
+    }
+    setEdits((prev) => ({ ...prev, start: startIso, end: endIso, timeZone: zone }));
+  };
+
+  const applyDue = (date: string, time: string) => {
+    if (!date) return;
+    setArg('due', dateTimeInputsToIso(date, time || '09:00', zone));
+    setArg('timeZone', zone);
+  };
+
+  const approve = () => {
+    if (calendar && eventDate && startTime) applyEventTimes(eventDate, startTime, endTime);
+    if (task && eventDate) applyDue(eventDate, dueTime);
+    const next = { ...edits };
+    if (calendar && eventDate && startTime) {
+      const startIso = dateTimeInputsToIso(eventDate, startTime, zone);
+      let endIso = endTime ? dateTimeInputsToIso(eventDate, endTime, zone) : '';
+      const startAt = parseIso(startIso);
+      const endAt = parseIso(endIso);
+      if (startIso && endIso && startAt && endAt && endAt.getTime() <= startAt.getTime()) {
+        endIso = nextDayIso(endIso, zone);
+      }
+      next.start = startIso;
+      next.end = endIso;
+      next.timeZone = zone;
+    }
+    if (task && eventDate) {
+      next.due = dateTimeInputsToIso(eventDate, dueTime || '09:00', zone);
+      next.timeZone = zone;
+    }
+    onApprove(next, includeRedacted);
+  };
 
   if (cancelled) {
     return (
@@ -51,6 +166,69 @@ export function ActionConfirmCard({
   if (done && result) {
     return null;
   }
+
+  const dateTimeFields = (
+    <>
+      <label className="block space-y-0.5">
+        <span className="text-[11px] text-muted">{calendar ? 'Date' : 'Due date'}</span>
+        <input
+          type="date"
+          value={eventDate}
+          onChange={(e) => {
+            const date = e.target.value;
+            setEventDate(date);
+            if (calendar) applyEventTimes(date, startTime, endTime);
+            else applyDue(date, dueTime);
+          }}
+          className={FIELD_INPUT}
+        />
+      </label>
+      {calendar ? (
+        <div className="grid grid-cols-2 gap-1.5">
+          <label className="block space-y-0.5">
+            <span className="text-[11px] text-muted">Start</span>
+            <input
+              type="time"
+              value={startTime}
+              onChange={(e) => {
+                const time = e.target.value;
+                setStartTime(time);
+                applyEventTimes(eventDate, time, endTime);
+              }}
+              className={FIELD_INPUT}
+            />
+          </label>
+          <label className="block space-y-0.5">
+            <span className="text-[11px] text-muted">End</span>
+            <input
+              type="time"
+              value={endTime}
+              onChange={(e) => {
+                const time = e.target.value;
+                setEndTime(time);
+                applyEventTimes(eventDate, startTime, time);
+              }}
+              className={FIELD_INPUT}
+            />
+          </label>
+        </div>
+      ) : (
+        <label className="block space-y-0.5">
+          <span className="text-[11px] text-muted">Time</span>
+          <input
+            type="time"
+            value={dueTime}
+            onChange={(e) => {
+              const time = e.target.value;
+              setDueTime(time);
+              applyDue(eventDate, time);
+            }}
+            className={FIELD_INPUT}
+          />
+        </label>
+      )}
+    </>
+  );
 
   return (
     <div
@@ -69,25 +247,29 @@ export function ActionConfirmCard({
 
       {editing ? (
         <div className="space-y-1.5">
-          {step.details.map((field) => (
-            <label key={field.key} className="block space-y-0.5">
-              <span className="text-[11px] text-muted">{field.label}</span>
-              {field.key === 'body' || field.key === 'description' || field.key === 'values' ? (
-                <textarea
-                  value={edits[field.key] ?? ''}
-                  onChange={(e) => setEdits((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                  rows={3}
-                  className="w-full text-[13px] rounded-md border border-hairline bg-transparent px-2 py-1.5 text-ink"
-                />
-              ) : (
-                <input
-                  value={edits[field.key] ?? ''}
-                  onChange={(e) => setEdits((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                  className="w-full text-[13px] rounded-md border border-hairline bg-transparent px-2 py-1.5 text-ink"
-                />
-              )}
-            </label>
-          ))}
+          {visibleDetails(step).map((field) => {
+            if (isTimeKey(field.key)) return null;
+            return (
+              <label key={field.key} className="block space-y-0.5">
+                <span className="text-[11px] text-muted">{field.label}</span>
+                {isMultiline(field.key) ? (
+                  <textarea
+                    value={edits[field.key] ?? ''}
+                    onChange={(e) => setArg(field.key, e.target.value)}
+                    rows={3}
+                    className={FIELD_INPUT}
+                  />
+                ) : (
+                  <input
+                    value={edits[field.key] ?? ''}
+                    onChange={(e) => setArg(field.key, e.target.value)}
+                    className={FIELD_INPUT}
+                  />
+                )}
+              </label>
+            );
+          })}
+          {(calendar || (task && (step.args.due || eventDate))) && dateTimeFields}
         </div>
       ) : (
         <>
@@ -96,12 +278,15 @@ export function ActionConfirmCard({
           )}
           {showFields && (
             <dl className="space-y-1">
-              {step.details.map((field) => (
-                <div key={field.key} className="grid grid-cols-[5.25rem_1fr] gap-x-2 gap-y-0 text-[11px] leading-snug">
-                  <dt className="text-smoke pt-px">{field.label}</dt>
-                  <dd className="text-ink break-words">{field.value || '—'}</dd>
-                </div>
-              ))}
+              {visibleDetails(step).map((field) => {
+                const shown = displayField({ ...step, args: { ...step.args, ...edits } }, field);
+                return (
+                  <div key={field.key} className="grid grid-cols-[5.25rem_1fr] gap-x-2 gap-y-0 text-[11px] leading-snug">
+                    <dt className="text-smoke pt-px">{shown.label}</dt>
+                    <dd className="text-ink break-words">{shown.value}</dd>
+                  </div>
+                );
+              })}
             </dl>
           )}
         </>
@@ -139,12 +324,7 @@ export function ActionConfirmCard({
       )}
 
       <div className="flex flex-wrap items-center gap-x-1 gap-y-1 pt-0.5">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onApprove(edits, includeRedacted)}
-          className="btn-primary btn-compact"
-        >
+        <button type="button" disabled={busy} onClick={approve} className="btn-primary btn-compact">
           {busy ? 'Working…' : dryRun ? 'Approve preview' : 'Approve'}
         </button>
         <button

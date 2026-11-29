@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatIsoInText } from '../services/actions/dates';
 import type { ActionResult, ActionStep } from '../services/actions/types';
 import { AlertIcon, CheckIcon, ChevronDownIcon } from './Icons';
 
@@ -32,7 +33,7 @@ export function ActionResultCard({ step, result }: ActionResultCardProps) {
         {result.dryRun && <span className="action-chip shrink-0 mt-0.5">Preview, not sent</span>}
       </div>
       <p className={`text-[11px] text-ink/90 leading-snug ${long && !open ? 'line-clamp-2' : ''}`}>
-        {result.summary}
+        {formatIsoInText(result.summary)}
       </p>
       {long && (
         <button

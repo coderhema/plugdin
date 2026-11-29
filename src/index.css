@@ -400,6 +400,14 @@
   padding: 10px 12px;
 }
 
+
+.action-card input[type="date"],
+.action-card input[type="time"] {
+  color-scheme: light;
+  min-height: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .action-chip {
   display: inline-flex;
   align-items: center;
