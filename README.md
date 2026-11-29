@@ -4,7 +4,7 @@ Plugdin is an enterprise assistant that **carries out actions** — schedule a m
 
 **Live demo:** [https://plugdin-ai.web.app](https://plugdin-ai.web.app)
 
-Built for the [Firebase Hybrid AI Hackathon](https://firebasehybridaihackathon.devpost.com/) (2026). All model inference goes through [Firebase AI Logic](https://firebase.google.com/docs/ai-logic/hybrid-on-device-inference). Tool-calling plans run in the cloud (on-device Gemini Nano does not support function calling). You can use the app without signing in: actions then run as a clearly labelled **Preview, not sent**.
+Built for the [Firebase Hybrid AI Hackathon](https://firebasehybridaihackathon.devpost.com/) (2026). All model inference goes through [Firebase AI Logic](https://firebase.google.com/docs/ai-logic/hybrid-on-device-inference). Tool-calling plans run in the cloud (on-device Gemini Nano does not support function calling). On first visit you continue with Google or as a guest. Each person gets an isolated space on this device. Google action scopes stay optional: without **Connect Google**, actions run as a clearly labelled **Preview, not sent**.
 
 ## Agentic actions
 
@@ -24,7 +24,17 @@ The access token is kept in memory only. After a reload you may need to click Re
 
 **Confidential files** never leave this device for planning, embeddings or Google APIs unless you tick **Include a redacted excerpt** on the confirm card. The cloud planner is given file names only for Confidential documents, never their contents.
 
-The app still works if you never connect Google, and still answers ordinary questions from files you add.
+The app still works if you never connect Calendar or Gmail, and still answers ordinary questions from files you add.
+
+## Accounts
+
+On first visit, Plugdin offers **Continue with Google** or **Continue as guest** (Firebase Anonymous Authentication). Every account is keyed by its Firebase Auth uid. Chats, settings, scenario choice, the actions history, and uploaded documents (IndexedDB) belong to that uid on this browser. Signing in with Google from a guest **links** the anonymous account (`linkWithPopup`) so the same space carries over. Sign out starts a fresh guest.
+
+Plugdin does **not** write user data to Cloud Firestore or Cloud Storage. Persistence is local to the browser. Confidential files stay on this device.
+
+**Connect Google** is separate and still optional: it requests incremental Calendar, Gmail, Sheets and Drive scopes to run live actions. Disconnecting those scopes does not sign you out of your Plugdin account.
+
+If you fork the project, deploy Authentication with `firebase.json` (`auth.providers.anonymous` and `auth.providers.googleSignIn`) using `firebase deploy --only auth`.
 
 ## Two use cases
 
@@ -79,7 +89,7 @@ The Firebase web `apiKey` in the client config is a public identifier for the pr
 
 ### Connect Google (required for live actions)
 
-Google sign-in uses Firebase Authentication. Until the Google provider is enabled, Connect Google will fail (the Identity Toolkit API returns `CONFIGURATION_NOT_FOUND`) and actions stay in preview.
+Google sign-in and guest accounts use Firebase Authentication. On `plugdin-ai` the Google and Anonymous providers are enabled via `firebase.json`. If a fork is missing a provider, Connect Google or Continue as guest will fail until it is enabled.
 
 1. Open [Firebase Authentication](https://console.firebase.google.com/project/plugdin-ai/authentication) for project `plugdin-ai`.
 2. If you see **Get started**, click it to enable Authentication.
@@ -109,9 +119,9 @@ npx firebase-tools deploy --only hosting
 ## Tech stack
 
 - React 19, TypeScript and Vite, with Tailwind CSS 4
-- Firebase JS SDK (AI Logic hybrid inference, Auth for optional Google sign-in, and optional App Check)
+- Firebase JS SDK (AI Logic hybrid inference, Auth for guest and Google accounts, and optional App Check)
 - Google Calendar, Gmail, Sheets and Drive REST APIs, called in the browser with the user’s OAuth token
-- pdf.js and mammoth for in-browser PDF and Word (.docx) text, BM25 retrieval, IndexedDB for on-device storage
+- pdf.js and mammoth for in-browser PDF and Word (.docx) text, BM25 retrieval, per-account IndexedDB for on-device storage
 - Firebase Hosting for the static build
 - A small zero-dependency Node stdio MCP server you can download from the MCP panel
 
@@ -119,7 +129,7 @@ npx firebase-tools deploy --only hosting
 
 **Real:** agentic action planning (cloud function calling with a local heuristic fallback), human-in-the-loop confirm cards, dry-run previews when Google is not connected, live Google writes after Connect Google and Approve (Calendar events, Gmail drafts only, Sheets, Drive search/read), local tasks and notes, short greetings and small talk, file reading and storage on this device (PDF, Word .docx, CSV, TXT, Markdown), chunking (~500–800 tokens with overlap) into IndexedDB, BM25 retrieval, citations, routing and the Confidential / Private / device-only rules, Firebase AI Logic hybrid calls, per-answer origin badge, and an offline app shell. App Check is wired in code, but has not been verified against a project that enforces it. The Firebase AI Logic web SDK does not yet expose embeddings, so retrieval is local BM25. Confidential file text is never sent off-device for indexing, embedding or Google APIs unless you explicitly approve a redacted excerpt.
 
-**Not yet:** auto-sending email (by design), Excel files (the UI says so and suggests CSV), older `.doc` Word files, images and scanned PDFs (no OCR), team accounts and hosted API keys (the Team, API key and MCP access-key screens are interface mock-ups), and webhook tools (the test console does not call your URL). The older Connections list may still show preview tiles; use **Connect Google** for live Calendar, Gmail, Sheets and Drive.
+**Not yet:** auto-sending email (by design), Excel files (the UI says so and suggests CSV), older `.doc` Word files, images and scanned PDFs (no OCR), shared cloud workspaces and hosted API keys (the Team, API key and MCP access-key screens are interface mock-ups; each signed-in user still has a private local space), and webhook tools (the test console does not call your URL). The older Connections list may still show preview tiles; use **Connect Google** for live Calendar, Gmail, Sheets and Drive.
 
 ## Local MCP server download
 

@@ -33,6 +33,7 @@ import type {
   ScenarioId,
   TeamMember,
 } from '../types';
+import { workspaceStorageKey } from '../services/session/persistence';
 import { prepareWorkspace } from './setupWorkspace';
 
 export interface ToastNotice {
@@ -53,8 +54,6 @@ interface PersistedWorkspace {
   usingSampleData: boolean;
 }
 
-const STORAGE_KEY = 'plugdin_workspace_v3';
-
 function makeFreshThread(title = 'New chat'): ChatThread {
   const now = new Date().toISOString();
   return {
@@ -69,7 +68,7 @@ function makeFreshThread(title = 'New chat'): ChatThread {
 
 function loadPersisted(): Partial<PersistedWorkspace> | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(workspaceStorageKey());
     if (!raw) return null;
     return JSON.parse(raw) as Partial<PersistedWorkspace>;
   } catch {
@@ -154,9 +153,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   );
   const [policy, setPolicy] = useState<Policy>(initialSaved?.policy ?? DEFAULT_POLICY);
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
-  const [connections, setConnections] = useState<ConnectionItem[]>(INITIAL_CONNECTIONS);
-  const [apiKeys, setApiKeys] = useState<ApiKeyItem[]>(INITIAL_API_KEYS);
-  const [customTools, setCustomTools] = useState<CustomToolItem[]>(INITIAL_CUSTOM_TOOLS);
+  const [connections, setConnections] = useState<ConnectionItem[]>(() => (initialSaved?.usingSampleData ? INITIAL_CONNECTIONS : []));
+  const [apiKeys, setApiKeys] = useState<ApiKeyItem[]>(() => (initialSaved?.usingSampleData ? INITIAL_API_KEYS : []));
+  const [customTools, setCustomTools] = useState<CustomToolItem[]>(() => (initialSaved?.usingSampleData ? INITIAL_CUSTOM_TOOLS : []));
   const [team, setTeam] = useState<TeamMember[]>([]);
   const [activityLog, setActivityLog] = useState<ActivityEntry[]>([]);
 
@@ -237,7 +236,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         scenario,
         usingSampleData,
       };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      window.localStorage.setItem(workspaceStorageKey(), JSON.stringify(payload));
     } catch {
       // Ignore storage quota errors
     }
@@ -371,6 +370,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setActivityLog(prepared.activityLog);
       setScenarioState(prepared.scenario);
       setUsingSampleData(prepared.usingSampleData);
+      setConnections(prepared.usingSampleData ? INITIAL_CONNECTIONS : []);
+      setApiKeys(prepared.usingSampleData ? INITIAL_API_KEYS : []);
+      setCustomTools(prepared.usingSampleData ? INITIAL_CUSTOM_TOOLS : []);
 
       const fresh = makeFreshThread('New chat');
       setChatThreads([fresh]);

@@ -42,7 +42,8 @@
           "https://plugdin-ai.firebaseapp.com/__/auth/handler",
           "https://plugdin-ai.web.app/__/auth/handler"
         ]
-      }
+      },
+      "anonymous": true
     }
   }
 }

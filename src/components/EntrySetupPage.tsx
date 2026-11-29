@@ -26,6 +26,7 @@ import { SiteFooter } from './SiteFooter';
 import { Toast } from './Toast';
 import { SCENARIOS } from '../scenarios';
 import type { ScenarioId } from '../types';
+import { AccountChip } from './AccountChip';
 
 interface SetupDraft {
   companyName: string;
@@ -487,6 +488,7 @@ export function EntrySetupPage() {
                 Switch use case
               </button>
             )}
+            <AccountChip />
             <button
               type="button"
               onClick={() => setDarkMode((d) => !d)}

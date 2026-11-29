@@ -47,6 +47,9 @@ export function explainAuthError(err: unknown): string {
   if (/CONFIGURATION_NOT_FOUND/i.test(blob) || /configuration-not-found/i.test(blob)) {
     return 'Google sign-in is not set up on this Firebase project yet. In the Firebase console open Authentication, click Get started if needed, enable the Google provider, and add this site under Authorized domains.';
   }
+  if (code === 'auth/credential-already-in-use') {
+    return 'That Google account is already used with Plugdin. Use Continue with Google on the account menu to open its workspace. This guest space stays on this device.';
+  }
   if (code === 'auth/operation-not-allowed' || /OPERATION_NOT_ALLOWED/i.test(blob)) {
     return 'The Google sign-in provider is disabled. In the Firebase console open Authentication > Sign-in method and enable Google.';
   }
@@ -86,9 +89,24 @@ export async function connectGoogle(extraScopes: string[] = []): Promise<{
   const provider = new authMod.GoogleAuthProvider();
   const scopes = Array.from(new Set([...GOOGLE_SCOPES, ...extraScopes]));
   for (const scope of scopes) provider.addScope(scope);
-  provider.setCustomParameters({ prompt: 'select_account', include_granted_scopes: 'true' });
+  const current = auth.currentUser;
+  if (current && !current.isAnonymous) {
+    const email = current.email ?? '';
+    provider.setCustomParameters({
+      prompt: 'consent',
+      include_granted_scopes: 'true',
+      ...(email ? { login_hint: email } : {}),
+    });
+  } else {
+    provider.setCustomParameters({ prompt: 'select_account', include_granted_scopes: 'true' });
+  }
   try {
-    const result = await authMod.signInWithPopup(auth, provider);
+    let result;
+    if (current?.isAnonymous) {
+      result = await authMod.linkWithPopup(current, provider);
+    } else {
+      result = await authMod.signInWithPopup(auth, provider);
+    }
     const cred = authMod.GoogleAuthProvider.credentialFromResult(result);
     const accessToken = cred?.accessToken ?? '';
     const user = result.user;
@@ -114,12 +132,9 @@ export async function connectGoogle(extraScopes: string[] = []): Promise<{
   }
 }
 
+/** Drop in-memory action tokens only. Does not sign out of the Plugdin account. */
 export async function disconnectGoogle(): Promise<void> {
-  const { getFirebaseApp } = await import('../firebase/app');
-  const app = await getFirebaseApp();
-  if (!app) return;
-  const { getAuth, signOut } = await import('firebase/auth');
-  await signOut(getAuth(app));
+  return;
 }
 
 export async function watchFirebaseUser(
@@ -133,7 +148,8 @@ export async function watchFirebaseUser(
   }
   const { getAuth, onAuthStateChanged } = await import('firebase/auth');
   return onAuthStateChanged(getAuth(app), (user) => {
-    if (!user) {
+    const google = user?.providerData.some((p) => p.providerId === 'google.com');
+    if (!user || user.isAnonymous || !google) {
       onChange(null);
       return;
     }

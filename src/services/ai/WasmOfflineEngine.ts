@@ -1,5 +1,6 @@
 import type { AssistantProfile, KnowledgeDocument } from '../../types';
 import type { Source } from './types';
+import { adapterStorageKey } from '../session/persistence';
 
 /**
  * Self-contained WebAssembly 1.0 kernel (dot_i32) operating on linear memory.
@@ -48,7 +49,6 @@ const WASM_DOT_KERNEL_BYTES = new Uint8Array([
 
 const VECTOR_DIM = 128;
 const BYTES_PER_VEC = VECTOR_DIM * 4;
-const ADAPTER_STORAGE_KEY = 'plugdin_wasm_adapter_v1';
 
 export type OfflineIntent =
   | 'greeting'
@@ -255,7 +255,7 @@ class WasmOfflineEngine {
     this.adapterRevision += 1;
     try {
       window.localStorage.setItem(
-        ADAPTER_STORAGE_KEY,
+        adapterStorageKey(),
         JSON.stringify({
           agent: assistant.name,
           company: assistant.companyName,

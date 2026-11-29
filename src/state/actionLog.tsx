@@ -1,12 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ActionLogEntry } from '../services/actions/types';
-
-const KEY = 'plugdin_action_log_v1';
+import { actionLogStorageKey } from '../services/session/persistence';
 const MAX = 80;
 
 function load(): ActionLogEntry[] {
   try {
-    const raw = window.localStorage.getItem(KEY);
+    const raw = window.localStorage.getItem(actionLogStorageKey());
     if (!raw) return [];
     const parsed = JSON.parse(raw) as ActionLogEntry[];
     return Array.isArray(parsed) ? parsed : [];
@@ -17,7 +16,7 @@ function load(): ActionLogEntry[] {
 
 function save(entries: ActionLogEntry[]) {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(entries.slice(0, MAX)));
+    window.localStorage.setItem(actionLogStorageKey(), JSON.stringify(entries.slice(0, MAX)));
   } catch {
     // ignore quota
   }

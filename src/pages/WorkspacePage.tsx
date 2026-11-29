@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AccountChip } from '../components/AccountChip';
 import { Avatar } from '../components/Avatar';
 import { ChatWorkspace } from '../components/ChatWorkspace';
 import { EntrySetupPage } from '../components/EntrySetupPage';
@@ -359,6 +360,16 @@ export function WorkspacePage() {
 
       {/* Astryx SideNav Footer: Switch/New Business + Profile Avatar + Theme Toggle */}
       <div className="shrink-0 px-1 pt-2.5 border-t border-hairline space-y-2">
+        {!collapsed && (
+          <div className="px-0.5">
+            <AccountChip />
+          </div>
+        )}
+        {collapsed && (
+          <div className="flex justify-center">
+            <AccountChip compact />
+          </div>
+        )}
         <button
           type="button"
           onClick={() => {
@@ -447,14 +458,17 @@ export function WorkspacePage() {
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setDarkMode((d) => !d)}
-          aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
-          className="btn-press inline-flex items-center justify-center h-9 w-9 rounded-lg text-muted hover:text-ink hover:bg-subtle bg-transparent border-0 cursor-pointer shrink-0"
-        >
-          {darkMode ? <SunIcon size={17} filled /> : <MoonIcon size={17} filled />}
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          <AccountChip />
+          <button
+            type="button"
+            onClick={() => setDarkMode((d) => !d)}
+            aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="btn-press inline-flex items-center justify-center h-9 w-9 rounded-lg text-muted hover:text-ink hover:bg-subtle bg-transparent border-0 cursor-pointer shrink-0"
+          >
+            {darkMode ? <SunIcon size={17} filled /> : <MoonIcon size={17} filled />}
+          </button>
+        </div>
       </header>
 
       {/* Mobile Slide-Over Left SideNav Drawer (< 640px) */}

@@ -12,6 +12,15 @@ import type { Chunk, Passage } from './types';
 class KnowledgeBase {
   private index = new Bm25Index();
   private loaded: Promise<KnowledgeDocument[]> | null = null;
+  private accountUid: string | null = null;
+
+  /** Switch the IndexedDB namespace. Clears the in-memory index so the next load is for this uid. */
+  useAccount(uid: string | null): void {
+    if (this.accountUid === uid && this.loaded) return;
+    this.accountUid = uid;
+    this.index.clear();
+    this.loaded = null;
+  }
 
   /** Loads stored documents (and seeds sample text). Returns the user-added document metadata. */
   load(): Promise<KnowledgeDocument[]> {
