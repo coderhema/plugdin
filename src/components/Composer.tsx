@@ -184,7 +184,7 @@ export function Composer({
         setIsDragging(false);
         stageFiles(e.dataTransfer.files);
       }}
-      className={`relative astryx-composer shadow-none px-4 pt-3 pb-2.5 ${
+      className={`relative astryx-composer px-4 pt-3 pb-2.5 ${
         isDragging ? 'border-accent bg-subtle/80' : ''
       }`}
       noValidate

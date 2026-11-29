@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AccountChip } from '../components/AccountChip';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { Avatar } from '../components/Avatar';
 import { ChatWorkspace } from '../components/ChatWorkspace';
 import { EntrySetupPage } from '../components/EntrySetupPage';
@@ -12,12 +13,10 @@ import {
   CloseIcon,
   FileIcon,
   MessageIcon,
-  MoonIcon,
   NewChatIcon,
   PlugIcon,
   SidebarIcon,
   SlidersIcon,
-  SunIcon,
   TerminalIcon,
   TrashIcon,
   UsersIcon,
@@ -50,8 +49,6 @@ export function WorkspacePage() {
   const {
     workspaceReady,
     switchUseCase,
-    darkMode,
-    setDarkMode,
     assistant,
     documents,
     team,
@@ -164,7 +161,7 @@ export function WorkspacePage() {
             <div className="flex items-center min-w-0">
               <div className="min-w-0">
                 <p
-                  className="font-sans text-sm font-bold tracking-tight text-ink leading-tight truncate"
+                  className="font-sans text-sm font-medium tracking-tight text-ink leading-tight truncate"
                   translate="no"
                 >
                   Plugdin
@@ -410,15 +407,10 @@ export function WorkspacePage() {
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setDarkMode((d) => !d)}
-            title={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
-            aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
+          <ThemeToggle
+            size={16}
             className="btn-press inline-flex items-center justify-center h-8 w-8 rounded-lg text-muted hover:text-ink hover:bg-graphite/70 bg-transparent border-0 cursor-pointer shrink-0"
-          >
-            {darkMode ? <SunIcon size={16} filled /> : <MoonIcon size={16} filled />}
-          </button>
+          />
         </div>
       </div>
     </>
@@ -443,7 +435,7 @@ export function WorkspacePage() {
             <SidebarIcon size={19} filled={mobileNavOpen} />
           </button>
           <span
-            className="font-sans text-sm font-bold tracking-tight text-ink whitespace-nowrap shrink-0"
+            className="font-sans text-sm font-medium tracking-tight text-ink whitespace-nowrap shrink-0"
             translate="no"
           >
             Plugdin
@@ -460,14 +452,7 @@ export function WorkspacePage() {
 
         <div className="flex items-center gap-1 shrink-0">
           <AccountChip />
-          <button
-            type="button"
-            onClick={() => setDarkMode((d) => !d)}
-            aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="btn-press inline-flex items-center justify-center h-9 w-9 rounded-lg text-muted hover:text-ink hover:bg-subtle bg-transparent border-0 cursor-pointer shrink-0"
-          >
-            {darkMode ? <SunIcon size={17} filled /> : <MoonIcon size={17} filled />}
-          </button>
+          <ThemeToggle />
         </div>
       </header>
 

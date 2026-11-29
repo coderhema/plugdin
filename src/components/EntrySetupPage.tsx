@@ -15,10 +15,8 @@ import {
   CloseIcon,
   FileIcon,
   LockIcon,
-  MoonIcon,
   PaperclipIcon,
   ShuffleIcon,
-  SunIcon,
   TableIcon,
 } from './Icons';
 import { ScenarioPicker } from './ScenarioPicker';
@@ -27,6 +25,7 @@ import { Toast } from './Toast';
 import { SCENARIOS } from '../scenarios';
 import type { ScenarioId } from '../types';
 import { AccountChip } from './AccountChip';
+import { ThemeToggle } from './ThemeToggle';
 
 interface SetupDraft {
   companyName: string;
@@ -175,7 +174,7 @@ function parseSetupDetails(text: string, current: SetupDraft, scenario: Scenario
 }
 
 export function EntrySetupPage() {
-  const { completeBusinessSetup, darkMode, setDarkMode, scenario, setScenario, switchUseCase } = useAppStore();
+  const { completeBusinessSetup, scenario, setScenario, switchUseCase } = useAppStore();
 
   const [draft, setDraft] = useState<SetupDraft>(() => ({
     companyName: '',
@@ -471,7 +470,7 @@ export function EntrySetupPage() {
         <header className="shrink-0 h-14 px-4 sm:px-6 border-b border-hairline flex items-center justify-between gap-4">
           <div className="flex items-center shrink-0">
             <span
-              className="font-sans text-sm font-bold tracking-tight text-ink whitespace-nowrap shrink-0"
+              className="font-sans text-sm font-medium tracking-tight text-ink whitespace-nowrap shrink-0"
               translate="no"
             >
               Plugdin
@@ -489,15 +488,7 @@ export function EntrySetupPage() {
               </button>
             )}
             <AccountChip />
-            <button
-              type="button"
-              onClick={() => setDarkMode((d) => !d)}
-              aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
-              title={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="btn-press inline-flex items-center justify-center h-9 w-9 rounded-lg text-muted hover:text-ink hover:bg-subtle bg-transparent border-0 cursor-pointer shrink-0"
-            >
-              {darkMode ? <SunIcon size={17} filled /> : <MoonIcon size={17} filled />}
-            </button>
+            <ThemeToggle />
           </div>
         </header>
 

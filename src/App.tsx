@@ -5,6 +5,7 @@ import { WorkspacePage } from './pages/WorkspacePage';
 import { AiProvider } from './services/ai/AiProvider';
 import { GoogleSessionProvider } from './services/google/GoogleSession';
 import { SessionProvider, useSession } from './services/session/SessionProvider';
+import { ThemeProvider } from './theme/ThemeProvider';
 import { ActionLogProvider } from './state/actionLog';
 import { AppStoreProvider } from './state/AppStore';
 
@@ -48,10 +49,12 @@ function AuthedApp() {
 export default function App() {
   useVisualViewportInset();
   return (
-    <AiProvider>
-      <SessionProvider>
-        <AuthedApp />
-      </SessionProvider>
-    </AiProvider>
+    <ThemeProvider>
+      <AiProvider>
+        <SessionProvider>
+          <AuthedApp />
+        </SessionProvider>
+      </AiProvider>
+    </ThemeProvider>
   );
 }

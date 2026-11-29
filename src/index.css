@@ -1,155 +1,209 @@
 @import "tailwindcss";
-@import "@astryxdesign/theme-matcha/fonts.css";
-@import "allo-font/allo.css";
+@import "@fontsource-variable/inter/wght.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --color-*: initial;
-  /* Astryx Matcha Semantic Palette (driven by official @astryxdesign/theme-matcha tokens) */
-  --color-ground: var(--astryx-bg-body);
-  --color-surface: var(--astryx-bg-surface);
-  --color-subtle: var(--astryx-bg-subtle);
-  --color-obsidian: var(--astryx-bg-subtle);
-  --color-graphite: var(--astryx-bg-muted);
-  --color-ink: var(--astryx-text-primary);
-  --color-pure-white: var(--astryx-text-primary);
-  --color-muted: var(--astryx-text-secondary);
-  --color-ash: var(--astryx-text-secondary);
-  --color-smoke: var(--astryx-text-tertiary);
-  --color-hairline: var(--astryx-border);
-  --color-edge: var(--astryx-border-strong);
-  --color-iron: var(--astryx-border-focus);
-  --color-accent: var(--astryx-accent);
-  --color-accent-ink: var(--astryx-accent-ink);
-  --color-mist: var(--astryx-accent);
-  --color-plug: var(--astryx-accent);
-  --color-coral-pulse: var(--astryx-danger);
-  --color-ember-hush: var(--astryx-danger-bg);
-  --color-device: var(--astryx-success);
-  --color-cloud: var(--astryx-info);
-  --color-danger: var(--astryx-danger);
-  --color-void-black: #010409;
+  --color-ground: var(--plg-bg-body);
+  --color-surface: var(--plg-bg-surface);
+  --color-subtle: var(--plg-bg-subtle);
+  --color-obsidian: var(--plg-bg-subtle);
+  --color-graphite: var(--plg-bg-muted);
+  --color-ink: var(--plg-text-primary);
+  --color-pure-white: var(--plg-text-primary);
+  --color-muted: var(--plg-text-secondary);
+  --color-ash: var(--plg-text-secondary);
+  --color-smoke: var(--plg-text-tertiary);
+  --color-hairline: var(--plg-border);
+  --color-edge: var(--plg-border-strong);
+  --color-iron: var(--plg-border-focus);
+  --color-accent: var(--plg-accent);
+  --color-accent-ink: var(--plg-accent-ink);
+  --color-mist: var(--plg-accent);
+  --color-plug: var(--plg-accent);
+  --color-coral-pulse: var(--plg-danger);
+  --color-ember-hush: var(--plg-danger-bg);
+  --color-device: var(--plg-success);
+  --color-cloud: var(--plg-info);
+  --color-danger: var(--plg-danger);
+  --color-void-black: var(--neutral-950);
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  /* Official Astryx Matcha Typography Families (Body, Heading, Code) + Allo */
-  --font-display: "Playwrite US Trad", Georgia, "Times New Roman", Times, serif;
-  --font-allo: "Allo", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-  --font-mono: "JetBrains Mono", "SF Mono", Monaco, Consolas, monospace;
+  --font-display: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-allo: var(--font-display);
+  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
-  /* Official Astryx Geometric Type Scale */
   --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
+  --text-sm: 0.8125rem;
   --text-base: 0.9375rem;
-  --text-lg: 1.05rem;
-  --text-xl: 1.26rem;
-  --text-2xl: 1.512rem;
-  --text-3xl: 1.815rem;
-  --text-4xl: 2.175rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.75rem;
+  --text-4xl: 2rem;
 
-  /* Official Astryx Matcha Radius Tokens */
-  --radius-sm: 6px;
+  --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-card: 18px;
-  --radius-chat: 28px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-card: 16px;
+  --radius-chat: 16px;
   --radius-pill: 9999px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 120ms;
+  --duration: 180ms;
 }
 
-/* Official Astryx Matcha Theme — Light Mode Default */
+/* Plugdin theme — warm near-monochrome, one restrained accent. */
 :root {
-  color-scheme: light;
+  color-scheme: inherit;
 
-  /* Geometric Type Scale Tokens */
-  --astryx-font-base: 14px;
-  --astryx-font-ratio: 1.25;
-  --astryx-font-size-xs: 12px;
-  --astryx-font-size-sm: 13px;
-  --astryx-font-size-base: 14px;
-  --astryx-font-size-lg: 17px;
-  --astryx-font-size-xl: 20px;
-  --astryx-font-size-2xl: 24px;
-  --astryx-font-size-3xl: 26px;
+  --neutral-0: #fffcf8;
+  --neutral-50: #f6f4f0;
+  --neutral-100: #eeebe6;
+  --neutral-200: #e2ddd6;
+  --neutral-300: #c9c2b8;
+  --neutral-400: #9a9389;
+  --neutral-500: #6f6a62;
+  --neutral-600: #524e48;
+  --neutral-700: #3b3834;
+  --neutral-800: #2a2825;
+  --neutral-900: #1c1b19;
+  --neutral-950: #111110;
 
-  --astryx-text-display-size: var(--astryx-font-size-3xl);
-  --astryx-text-heading-1-size: var(--astryx-font-size-2xl);
-  --astryx-text-heading-2-size: var(--astryx-font-size-lg);
-  --astryx-text-heading-3-size: var(--astryx-font-size-base);
-  --astryx-text-body-size: var(--astryx-font-size-base);
-  --astryx-text-supporting-size: var(--astryx-font-size-xs);
+  --plg-font-size-xs: 12px;
+  --plg-font-size-sm: 13px;
+  --plg-font-size-base: 15px;
+  --plg-font-size-lg: 17px;
+  --plg-font-size-xl: 20px;
+  --plg-font-size-2xl: 24px;
+  --plg-font-size-3xl: 28px;
+  --plg-text-display-size: var(--plg-font-size-3xl);
+  --plg-text-heading-1-size: var(--plg-font-size-2xl);
+  --plg-text-heading-2-size: var(--plg-font-size-lg);
+  --plg-text-heading-3-size: var(--plg-font-size-base);
+  --plg-text-body-size: var(--plg-font-size-base);
+  --plg-text-supporting-size: var(--plg-font-size-xs);
 
-  /* GitHub Default Light Theme (Primer) */
-  --astryx-bg-body: #f6f8fa;
-  --astryx-bg-surface: #ffffff;
-  --astryx-bg-subtle: #f6f8fa;
-  --astryx-bg-muted: #eaeef2;
-  --astryx-border: #d1d9e0;
-  --astryx-border-strong: #b8c0c9;
-  --astryx-border-focus: #0969da;
-  --astryx-text-primary: #1f2328;
-  --astryx-text-secondary: #59636e;
-  --astryx-text-tertiary: #6e7781;
-  --astryx-accent: #0969da;
-  --astryx-accent-ink: #ffffff;
-  --astryx-success: #1a7f37;
-  --astryx-info: #0969da;
-  --astryx-danger: #d1242f;
-  --astryx-danger-bg: #ffebe9;
-  --astryx-shadow-composer: none;
-  --astryx-shadow-sheet: 0 8px 24px rgba(31, 35, 40, 0.12);
+  --plg-bg-body: var(--neutral-50);
+  --plg-bg-surface: var(--neutral-0);
+  --plg-bg-subtle: var(--neutral-100);
+  --plg-bg-muted: var(--neutral-200);
+  --plg-border: rgba(28, 27, 25, 0.09);
+  --plg-border-strong: rgba(28, 27, 25, 0.16);
+  --plg-border-focus: var(--neutral-800);
+  --plg-text-primary: var(--neutral-900);
+  --plg-text-secondary: var(--neutral-600);
+  --plg-text-tertiary: var(--neutral-500);
+  --plg-accent: var(--neutral-900);
+  --plg-accent-ink: var(--neutral-0);
+  --plg-success: #2f5d42;
+  --plg-info: var(--neutral-700);
+  --plg-danger: #8a322e;
+  --plg-danger-bg: #f3e8e6;
+  --plg-shadow-composer: 0 1px 2px rgba(17, 17, 16, 0.04), 0 10px 28px rgba(17, 17, 16, 0.07);
+  --plg-shadow-elev-1: 0 1px 2px rgba(17, 17, 16, 0.05);
+  --plg-shadow-elev-2: 0 10px 32px rgba(17, 17, 16, 0.08);
+  --plg-shadow-sheet: var(--plg-shadow-elev-2);
 
-  /* GitHub Default Light Avatar Fallback Semantic Tones */
-  --astryx-avatar-neutral-bg: #eaeef2;
-  --astryx-avatar-neutral-fg: #1f2328;
-  --astryx-avatar-sage-bg: #dafbe1;
-  --astryx-avatar-sage-fg: #1a7f37;
-  --astryx-avatar-sky-bg: #ddf4ff;
-  --astryx-avatar-sky-fg: #0969da;
-  --astryx-avatar-amber-bg: #fff8c5;
-  --astryx-avatar-amber-fg: #9a6700;
-  --astryx-avatar-rose-bg: #ffebe9;
-  --astryx-avatar-rose-fg: #cf222e;
-  --astryx-status-online: #1a7f37;
-  --astryx-status-busy: #bf8700;
-  --astryx-status-offline: #6e7781;
+  --plg-avatar-neutral-bg: var(--neutral-200);
+  --plg-avatar-neutral-fg: var(--neutral-800);
+  --plg-avatar-sage-bg: #e4eee7;
+  --plg-avatar-sage-fg: #2f5d42;
+  --plg-avatar-sky-bg: #e8ecef;
+  --plg-avatar-sky-fg: #3b3834;
+  --plg-avatar-amber-bg: #f3eee4;
+  --plg-avatar-amber-fg: #6a5420;
+  --plg-avatar-rose-bg: #f3e8e6;
+  --plg-avatar-rose-fg: #8a322e;
+  --plg-status-online: #2f5d42;
+  --plg-status-busy: #6a5420;
+  --plg-status-offline: var(--neutral-500);
+
+  /* Back-compat aliases used in a few components */
+  --astryx-font-size-xs: var(--plg-font-size-xs);
+  --astryx-font-size-sm: var(--plg-font-size-sm);
+  --astryx-font-size-base: var(--plg-font-size-base);
+  --astryx-font-size-lg: var(--plg-font-size-lg);
+  --astryx-text-display-size: var(--plg-text-display-size);
+  --astryx-text-heading-1-size: var(--plg-text-heading-1-size);
+  --astryx-text-heading-2-size: var(--plg-text-heading-2-size);
+  --astryx-text-heading-3-size: var(--plg-text-heading-3-size);
+  --astryx-text-body-size: var(--plg-text-body-size);
+  --astryx-text-supporting-size: var(--plg-text-supporting-size);
+  --astryx-bg-body: var(--plg-bg-body);
+  --astryx-bg-surface: var(--plg-bg-surface);
+  --astryx-bg-subtle: var(--plg-bg-subtle);
+  --astryx-bg-muted: var(--plg-bg-muted);
+  --astryx-border: var(--plg-border);
+  --astryx-border-strong: var(--plg-border-strong);
+  --astryx-border-focus: var(--plg-border-focus);
+  --astryx-text-primary: var(--plg-text-primary);
+  --astryx-text-secondary: var(--plg-text-secondary);
+  --astryx-text-tertiary: var(--plg-text-tertiary);
+  --astryx-accent: var(--plg-accent);
+  --astryx-accent-ink: var(--plg-accent-ink);
+  --astryx-success: var(--plg-success);
+  --astryx-info: var(--plg-info);
+  --astryx-danger: var(--plg-danger);
+  --astryx-danger-bg: var(--plg-danger-bg);
+  --astryx-shadow-composer: var(--plg-shadow-composer);
+  --astryx-shadow-sheet: var(--plg-shadow-sheet);
+  --astryx-avatar-neutral-bg: var(--plg-avatar-neutral-bg);
+  --astryx-avatar-neutral-fg: var(--plg-avatar-neutral-fg);
+  --astryx-avatar-sage-bg: var(--plg-avatar-sage-bg);
+  --astryx-avatar-sage-fg: var(--plg-avatar-sage-fg);
+  --astryx-avatar-sky-bg: var(--plg-avatar-sky-bg);
+  --astryx-avatar-sky-fg: var(--plg-avatar-sky-fg);
+  --astryx-avatar-amber-bg: var(--plg-avatar-amber-bg);
+  --astryx-avatar-amber-fg: var(--plg-avatar-amber-fg);
+  --astryx-avatar-rose-bg: var(--plg-avatar-rose-bg);
+  --astryx-avatar-rose-fg: var(--plg-avatar-rose-fg);
+  --astryx-status-online: var(--plg-status-online);
+  --astryx-status-busy: var(--plg-status-busy);
+  --astryx-status-offline: var(--plg-status-offline);
 }
 
-/* GitHub Default Dark Theme (Primer) */
 .dark {
   color-scheme: dark;
-  --astryx-bg-body: #010409;
-  --astryx-bg-surface: #0d1117;
-  --astryx-bg-subtle: #151b23;
-  --astryx-bg-muted: #212830;
-  --astryx-border: #30363d;
-  --astryx-border-strong: #484f58;
-  --astryx-border-focus: #58a6ff;
-  --astryx-text-primary: #f0f6fc;
-  --astryx-text-secondary: #9198a1;
-  --astryx-text-tertiary: #7d8590;
-  --astryx-accent: #58a6ff;
-  --astryx-accent-ink: #0d1117;
-  --astryx-success: #3fb950;
-  --astryx-info: #58a6ff;
-  --astryx-danger: #f85149;
-  --astryx-danger-bg: #2c1619;
-  --astryx-shadow-composer: none;
-  --astryx-shadow-sheet: 0 12px 32px rgba(1, 4, 9, 0.72);
 
-  /* GitHub Default Dark Avatar Fallback Semantic Tones */
-  --astryx-avatar-neutral-bg: #212830;
-  --astryx-avatar-neutral-fg: #f0f6fc;
-  --astryx-avatar-sage-bg: #12261e;
-  --astryx-avatar-sage-fg: #3fb950;
-  --astryx-avatar-sky-bg: #122238;
-  --astryx-avatar-sky-fg: #58a6ff;
-  --astryx-avatar-amber-bg: #2b2111;
-  --astryx-avatar-amber-fg: #d29922;
-  --astryx-avatar-rose-bg: #2e1719;
-  --astryx-avatar-rose-fg: #f85149;
-  --astryx-status-online: #3fb950;
-  --astryx-status-busy: #d29922;
-  --astryx-status-offline: #7d8590;
+  --plg-bg-body: var(--neutral-950);
+  --plg-bg-surface: #181714;
+  --plg-bg-subtle: #201f1c;
+  --plg-bg-muted: #2b2a26;
+  --plg-border: rgba(243, 241, 236, 0.1);
+  --plg-border-strong: rgba(243, 241, 236, 0.18);
+  --plg-border-focus: #e8e4dd;
+  --plg-text-primary: #f3f1ec;
+  --plg-text-secondary: #b4aea5;
+  --plg-text-tertiary: #8f8a82;
+  --plg-accent: #f3f1ec;
+  --plg-accent-ink: var(--neutral-950);
+  --plg-success: #9ec5a8;
+  --plg-info: #d4cfc6;
+  --plg-danger: #e8a8a3;
+  --plg-danger-bg: #2a1c1b;
+  --plg-shadow-composer: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.4);
+  --plg-shadow-elev-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --plg-shadow-elev-2: 0 12px 36px rgba(0, 0, 0, 0.45);
+  --plg-shadow-sheet: var(--plg-shadow-elev-2);
+
+  --plg-avatar-neutral-bg: #2b2a26;
+  --plg-avatar-neutral-fg: #f3f1ec;
+  --plg-avatar-sage-bg: #1b2a21;
+  --plg-avatar-sage-fg: #9ec5a8;
+  --plg-avatar-sky-bg: #23221f;
+  --plg-avatar-sky-fg: #d4cfc6;
+  --plg-avatar-amber-bg: #2a2418;
+  --plg-avatar-amber-fg: #d8c394;
+  --plg-avatar-rose-bg: #2a1c1b;
+  --plg-avatar-rose-fg: #e8a8a3;
+  --plg-status-online: #9ec5a8;
+  --plg-status-busy: #d8c394;
+  --plg-status-offline: #8f8a82;
 }
 
 @layer base {
@@ -184,15 +238,17 @@
     overflow-x: clip;
   }
 
-  .dark body {
-    letter-spacing: 0.005em;
+  ::selection {
+    background: color-mix(in srgb, var(--plg-text-primary) 16%, transparent);
+    color: var(--plg-text-primary);
   }
 
   h1, h2 {
-    font-family: var(--font-display);
-    font-weight: 400;
+    font-family: var(--font-sans);
+    font-weight: 575;
+    letter-spacing: -0.03em;
     text-wrap: balance;
-    color: var(--astryx-text-primary);
+    color: var(--plg-text-primary);
   }
 
   h3, h4 {
@@ -226,31 +282,23 @@
   }
 }
 
-/* Astryx Matcha Semantic Typography Utility Classes */
-.astryx-display {
-  font-family: var(--font-display);
-  font-size: var(--astryx-text-display-size);
-  line-height: 1.48;
-  font-weight: 400;
-  letter-spacing: 0;
-}
-
+/* Type styles: one Inter-like sans, tight titles, quiet meta. */
+.astryx-display,
 .allo-display {
-  font-family: var(--font-allo);
+  font-family: var(--font-sans);
+  font-size: clamp(1.7rem, 2.4vw, 2rem);
+  line-height: 1.2;
+  font-weight: 575;
+  letter-spacing: -0.035em;
   font-optical-sizing: auto;
-  font-variation-settings: "ROND" 60;
-  font-size: clamp(1.75rem, 3vw, 2.05rem);
-  line-height: 1.18;
-  font-weight: 600;
-  letter-spacing: -0.02em;
 }
 
 .astryx-heading-2 {
-  font-family: var(--font-display);
-  font-size: var(--astryx-text-heading-2-size);
-  line-height: 1.5;
-  font-weight: 400;
-  letter-spacing: 0;
+  font-family: var(--font-sans);
+  font-size: var(--plg-text-heading-2-size);
+  line-height: 1.4;
+  font-weight: 550;
+  letter-spacing: -0.02em;
 }
 
 .astryx-heading-3 {
@@ -270,9 +318,13 @@
 
 /* Astryx SideNav Interactive Item Tokens */
 .astryx-nav-item {
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid transparent;
-  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+  transition: transform var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+
+.astryx-nav-item:hover:not(:disabled):not(.astryx-nav-item-active) {
+  background-color: color-mix(in srgb, var(--plg-text-primary) 4%, transparent);
 }
 
 .astryx-nav-item:active:not(:disabled) {
@@ -280,15 +332,15 @@
 }
 
 .astryx-nav-item-active {
-  background-color: var(--astryx-bg-surface);
-  border-color: var(--astryx-border);
-  color: var(--astryx-text-primary);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  background-color: color-mix(in srgb, var(--plg-text-primary) 6.5%, transparent);
+  border-color: transparent;
+  color: var(--plg-text-primary);
+  box-shadow: none;
 }
 
 .dark .astryx-nav-item-active {
-  background-color: var(--astryx-bg-muted);
-  border-color: var(--astryx-border-strong);
+  background-color: color-mix(in srgb, var(--plg-text-primary) 9%, transparent);
+  border-color: transparent;
   box-shadow: none;
 }
 
@@ -351,7 +403,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Astryx Matcha Primary Button (signature organic pill radius & olive/cream contrast) */
+/* Primary button: solid ink, used sparingly. */
 .btn-primary {
   display: inline-flex;
   align-items: center;
@@ -369,7 +421,7 @@
   border: 1px solid var(--astryx-accent);
   cursor: pointer;
   white-space: nowrap;
-  transition: transform 125ms cubic-bezier(0.16, 1, 0.3, 1), opacity 125ms ease-out;
+  transition: transform var(--duration-fast) var(--ease-out), opacity var(--duration-fast) var(--ease-out);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -394,16 +446,17 @@
 
 /* Quiet, compact containers for action confirm/result/history. */
 .action-card {
-  border: 1px solid var(--astryx-border);
-  border-radius: 10px;
-  background-color: transparent;
-  padding: 10px 12px;
+  border: 1px solid var(--plg-border);
+  border-radius: 16px;
+  background-color: var(--plg-bg-surface);
+  box-shadow: var(--plg-shadow-elev-1);
+  padding: 12px 14px;
 }
 
 
 .action-card input[type="date"],
 .action-card input[type="time"] {
-  color-scheme: light;
+  color-scheme: inherit;
   min-height: 2rem;
   font-variant-numeric: tabular-nums;
 }
@@ -458,7 +511,7 @@
 }
 
 .btn-press {
-  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+  transition: transform var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
 }
 
 .btn-press:active:not(:disabled) {
@@ -477,24 +530,25 @@
   color: var(--astryx-text-primary);
 }
 
-/* Flat Chat Composer Surface (low elevation, crisp hairline) */
+/* Floating pill composer */
 .astryx-composer {
-  background-color: var(--astryx-bg-surface);
-  border: 1px solid var(--astryx-border);
-  border-radius: 20px;
-  box-shadow: var(--astryx-shadow-composer);
-  transition: border-color 140ms ease-out;
+  background-color: var(--plg-bg-surface);
+  border: 1px solid var(--plg-border);
+  border-radius: 28px;
+  box-shadow: var(--plg-shadow-composer);
+  transition: border-color var(--duration) var(--ease-out), box-shadow var(--duration) var(--ease-out);
 }
 
 .astryx-composer:focus-within {
-  border-color: var(--astryx-border-strong);
+  border-color: var(--plg-border-strong);
+  box-shadow: var(--plg-shadow-composer), 0 0 0 1px var(--plg-border-strong);
 }
 
 /* Recessed Input Well */
 .inset-well {
-  background-color: var(--astryx-bg-subtle);
-  border: 1px solid var(--astryx-border);
-  border-radius: 10px;
+  background-color: var(--plg-bg-subtle);
+  border: 1px solid var(--plg-border);
+  border-radius: 12px;
   color: var(--astryx-text-primary);
   transition: border-color 120ms ease-out, background-color 120ms ease-out;
 }
@@ -589,7 +643,7 @@
   position: sticky;
   bottom: 0;
   z-index: 20;
-  background-color: var(--astryx-bg-surface);
+  background-color: transparent;
   padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
 }
 

@@ -1,4 +1,5 @@
 import { SiteFooter } from './SiteFooter';
+import { ThemeToggle } from './ThemeToggle';
 import { useSession } from '../services/session/SessionProvider';
 
 export function WelcomePage() {
@@ -7,10 +8,11 @@ export function WelcomePage() {
   return (
     <div className="app-shell relative bg-ground text-ink flex flex-col sm:p-2.5">
       <div className="relative flex-1 flex flex-col min-h-0 bg-surface sm:rounded-2xl sm:border sm:border-hairline overflow-hidden">
-        <header className="shrink-0 h-14 px-4 sm:px-6 border-b border-hairline flex items-center">
-          <span className="font-sans text-sm font-bold tracking-tight text-ink" translate="no">
+        <header className="shrink-0 h-14 px-4 sm:px-6 border-b border-hairline flex items-center justify-between gap-3">
+          <span className="font-sans text-sm font-medium tracking-tight text-ink" translate="no">
             Plugdin
           </span>
+          <ThemeToggle />
         </header>
         <main
           data-testid="welcome-page"

@@ -45,7 +45,7 @@ export interface ToastNotice {
 
 interface PersistedWorkspace {
   workspaceReady: boolean;
-  darkMode: boolean;
+  darkMode?: boolean;
   assistant: AssistantProfile;
   policy: Policy;
   chatThreads: ChatThread[];
@@ -84,8 +84,6 @@ interface AppStoreValue {
   completeBusinessSetup: (payload: BusinessSetupPayload) => void;
   reopenSetup: () => void;
   switchUseCase: () => void;
-  darkMode: boolean;
-  setDarkMode: React.Dispatch<React.SetStateAction<boolean>>;
   assistant: AssistantProfile;
   setAssistant: (next: AssistantProfile) => void;
   randomizeAssistantAvatar: () => void;
@@ -144,7 +142,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [usingSampleData, setUsingSampleData] = useState<boolean>(
     initialSaved?.usingSampleData ?? false
   );
-  const [darkMode, setDarkMode] = useState<boolean>(initialSaved?.darkMode ?? false);
   const [assistant, setAssistant] = useState<AssistantProfile>(
     initialSaved?.assistant ?? {
       ...INITIAL_ASSISTANT,
@@ -191,11 +188,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const resolvedActiveThreadId = resolvedActiveThread?.id ?? '';
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', darkMode);
-    delete document.documentElement.dataset.theme;
-  }, [darkMode]);
-
-  useEffect(() => {
     setLivePolicy(policy);
   }, [policy]);
 
@@ -225,7 +217,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     try {
       const payload: PersistedWorkspace = {
         workspaceReady,
-        darkMode,
         assistant,
         policy,
         chatThreads: chatThreads.map((thread) => ({
@@ -240,7 +231,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore storage quota errors
     }
-  }, [workspaceReady, darkMode, assistant, policy, chatThreads, resolvedActiveThreadId, scenario, usingSampleData]);
+  }, [workspaceReady, assistant, policy, chatThreads, resolvedActiveThreadId, scenario, usingSampleData]);
 
   const refreshDeviceStatus = useCallback(async () => {
     const next = await ai.getDeviceStatus();
@@ -419,8 +410,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         completeBusinessSetup,
         reopenSetup,
         switchUseCase,
-        darkMode,
-        setDarkMode,
         assistant,
         setAssistant,
         randomizeAssistantAvatar,

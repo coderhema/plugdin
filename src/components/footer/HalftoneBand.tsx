@@ -254,8 +254,8 @@ export function HalftoneBand({ word }: Props) {
       ref={wrapRef}
       aria-hidden="true"
       data-footer-band=""
-      className="relative text-edge select-none"
-      style={{ aspectRatio: '100 / 17', touchAction: 'pan-y', ['--band-accent' as string]: 'var(--color-accent)' }}
+      className="relative text-hairline select-none opacity-90"
+      style={{ aspectRatio: '100 / 17', touchAction: 'pan-y', ['--band-accent' as string]: 'var(--color-muted)' }}
     >
       <canvas ref={canvasRef} className="absolute inset-0 block w-full h-full" />
     </div>

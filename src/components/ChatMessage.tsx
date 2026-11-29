@@ -60,7 +60,7 @@ export function ChatMessage({
         )}
 
         <div className="flex items-end gap-2 max-w-[90%] sm:max-w-[78%]">
-          <div className="rounded-[20px] bg-graphite px-4 py-2.5 text-ink min-w-0">
+          <div className="rounded-2xl bg-subtle px-4 py-2.5 text-ink min-w-0">
             <p className="text-[14px] leading-relaxed break-words">{message.text}</p>
           </div>
           <Avatar name={userName} size="xs" className="mb-1" />
