@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { addFiles } from '../services/knowledge/addFiles';
 import { useAi } from '../services/ai/AiProvider';
+import { CloudConsentError, JobBlockedError } from '../services/ai/errors';
 import type { RouteDecision } from '../services/ai/types';
 import { SCENARIOS } from '../scenarios';
 import { useAppStore } from '../state/AppStore';
@@ -199,7 +200,8 @@ export function ChatWorkspace({
       question: string,
       usePrivate: boolean,
       docIds: string[],
-      allowCloudOnce = false
+      allowCloudOnce = false,
+      userAlreadyPosted = false
     ) => {
       const targetThreadId = activeThreadId;
       if (!targetThreadId) return;
@@ -230,14 +232,18 @@ export function ChatWorkspace({
         targetThreadId,
         (prev) => [
           ...prev,
-          {
-            id: userId,
-            role: 'user',
-            text: question,
-            timestamp: nowIso,
-            privateMode: usePrivate,
-            mentionedDocs: mentionedDocs.length > 0 ? mentionedDocs : undefined,
-          },
+          ...(!userAlreadyPosted
+            ? [
+                {
+                  id: userId,
+                  role: 'user' as const,
+                  text: question,
+                  timestamp: nowIso,
+                  privateMode: usePrivate,
+                  mentionedDocs: mentionedDocs.length > 0 ? mentionedDocs : undefined,
+                },
+              ]
+            : []),
           {
             id: botId,
             role: 'assistant',
@@ -247,7 +253,7 @@ export function ChatWorkspace({
             questionText: question,
           },
         ],
-        nextTitle
+        userAlreadyPosted ? undefined : nextTitle
       );
       setIsStreaming(true);
 
@@ -300,7 +306,13 @@ export function ChatWorkspace({
           privateMode: usePrivate,
         });
       } catch (err) {
-        if (err instanceof DOMException && err.name === 'AbortError') {
+        if (err instanceof CloudConsentError) {
+          updateThreadMessages(targetThreadId, (prev) => prev.filter((m) => m.id !== botId));
+          setPendingConsent({ question, privateMode: usePrivate, mentionedDocIds: docIds, decision: err.decision });
+        } else if (err instanceof JobBlockedError) {
+          updateThreadMessages(targetThreadId, (prev) => prev.filter((m) => m.id !== botId));
+          setBlockedJob({ question, privateMode: usePrivate, mentionedDocIds: docIds, decision: err.decision });
+        } else if (err instanceof DOMException && err.name === 'AbortError') {
           updateThreadMessages(targetThreadId, (prev) =>
             prev.map((m) =>
               m.id === botId ? { ...m, text: m.text || 'Reply stopped.', streaming: false } : m
@@ -355,49 +367,11 @@ export function ChatWorkspace({
       setBlockedJob(null);
       setErrorJob(null);
 
-      const decision = await ai.planRoute(
-        {
-          question,
-          privateMode,
-          history: [],
-          mentionedDocIds: docIds.length > 0 ? docIds : undefined,
-        },
-        policy
-      );
-      if (activeThreadId) {
-        setThreadOrigin(activeThreadId, decision.origin);
-      }
-
-      if (decision.blocked) {
-        setBlockedJob({ question, privateMode, mentionedDocIds: docIds, decision });
-        return;
-      }
-      if (isOffline && decision.origin === 'cloud') {
-        setErrorJob({
-          question,
-          mentionedDocIds: docIds,
-          message:
-            'You are offline, so cloud jobs are unavailable. Narrow the question so it fits on this device, or reconnect.',
-        });
-        return;
-      }
-      if (decision.origin === 'cloud' && decision.needsConsent) {
-        setPendingConsent({ question, privateMode, mentionedDocIds: docIds, decision });
-        return;
-      }
+      // Start the reply immediately (typing indicator, no pre-route wait). Consent and blocks
+      // are handled inside executeAsk after a single plan.
       await executeAsk(question, privateMode, docIds, false);
     },
-    [
-      ai,
-      isOffline,
-      isStreaming,
-      policy,
-      privateMode,
-      mentionedDocIds,
-      executeAsk,
-      activeThreadId,
-      setThreadOrigin,
-    ]
+    [isStreaming, privateMode, mentionedDocIds, executeAsk]
   );
 
   const handlePrepareDevice = async () => {
@@ -574,16 +548,11 @@ export function ChatWorkspace({
                     pendingConsent.question,
                     pendingConsent.privateMode,
                     pendingConsent.mentionedDocIds,
+                    true,
                     true
                   )
                 }
-                onCancelCloud={() => {
-                  if (pendingConsent) {
-                    setDraft(pendingConsent.question);
-                    setMentionedDocIds(pendingConsent.mentionedDocIds);
-                  }
-                  setPendingConsent(null);
-                }}
+                onCancelCloud={() => setPendingConsent(null)}
                 onNarrowQuestion={() => {
                   if (blockedJob) {
                     setDraft(blockedJob.question);
@@ -601,7 +570,8 @@ export function ChatWorkspace({
                   )
                 }
                 onRetryError={() =>
-                  errorJob && void submitQuestion(errorJob.question, errorJob.mentionedDocIds)
+                  errorJob &&
+                  void executeAsk(errorJob.question, privateMode, errorJob.mentionedDocIds, false, true)
                 }
               />
 

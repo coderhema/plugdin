@@ -88,6 +88,8 @@ export class MockAiService implements AiService {
     };
   }
 
+  public async warmup(): Promise<void> {}
+
   public async prepareDevice(onProgress: (pct: number) => void): Promise<void> {
     this.internalStatus = 'downloading';
     for (let pct = this.downloadProgress; pct <= 100; pct += 12) {

@@ -66,7 +66,12 @@ export class FirebaseBackend implements ModelBackend {
           });
         }
         const fb = ai.getAI(app, { backend: new ai.GoogleAIBackend() });
-        const inCloudParams = { model: this.cfg.cloudModel, generationConfig: { temperature: 0.2 } };
+        const inCloudParams = {
+          model: this.cfg.cloudModel,
+          generationConfig: {
+            maxOutputTokens: 512,
+          },
+        };
         return {
           ai,
           hybrid: ai.getGenerativeModel(fb, { mode: ai.InferenceMode.PREFER_ON_DEVICE, inCloudParams }),
@@ -76,6 +81,10 @@ export class FirebaseBackend implements ModelBackend {
       })();
     }
     return this.models;
+  }
+
+  async warmup(): Promise<void> {
+    await this.init();
   }
 
   async device(): Promise<DeviceInfo> {

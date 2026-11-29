@@ -40,6 +40,9 @@ const SIDE_TABS: { id: SidePanelTab; label: string; icon: typeof FileIcon }[] = 
 
 export function WorkspacePage() {
   const ai = useAi();
+  useEffect(() => {
+    void ai.warmup();
+  }, [ai]);
   const {
     workspaceReady,
     switchUseCase,

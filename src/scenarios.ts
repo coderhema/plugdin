@@ -33,6 +33,8 @@ export interface ScenarioDefinition {
   unknownReply: (workspaceName: string) => string;
   jobLine: (workspaceName: string) => string;
   roleLine: (assistantName: string, workspaceName: string) => string;
+  /** One-line intro of what the assistant can do, used for greetings and small talk. */
+  smallTalkIntro: (assistantName: string, workspaceName: string) => string;
   emptyTitle: (assistantName: string) => string;
   emptyBody: (assistantName: string, workspaceName: string, policySummary: string) => string;
   composerLabel: string;
@@ -78,6 +80,8 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
       `Answers staff and customer questions from ${workspaceName}’s files, FAQs and policies, and shows whether each reply ran on this device or in the cloud.`,
     roleLine: (assistantName, workspaceName) =>
       `You are ${assistantName}, the assistant for ${workspaceName}.`,
+    smallTalkIntro: (assistantName, workspaceName) =>
+      `I’m ${assistantName}, the assistant for ${workspaceName}. I can answer staff or customer questions from your files, FAQs and policies — Confidential ones stay on this device. What do you need?`,
     emptyTitle: (assistantName) => `Ask ${assistantName} about your files`,
     emptyBody: (assistantName, workspaceName, policySummary) =>
       `${assistantName} reads ${workspaceName}’s files and shows where each answer came from. Type @ to pick one file. ${policySummary}.`,
@@ -159,6 +163,8 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
       `Answers from your own notes and documents in ${workspaceName}, preferring this device, and never sending Confidential files to the cloud.`,
     roleLine: (assistantName, workspaceName) =>
       `You are ${assistantName}, a private assistant for the notes and documents in ${workspaceName}.`,
+    smallTalkIntro: (assistantName, workspaceName) =>
+      `I’m ${assistantName}. I can help from your notes and documents in ${workspaceName}, on this device when I can. What would you like to look up?`,
     emptyTitle: (assistantName) => `Ask ${assistantName} about your notes`,
     emptyBody: (assistantName, workspaceName, policySummary) =>
       `${assistantName} reads ${workspaceName} on this device and shows where each answer came from. Type @ to pick one file. ${policySummary}.`,

@@ -17,6 +17,7 @@ class FakeBackend implements ModelBackend {
   async device() {
     return { status: this.deviceStatus, detail: this.deviceStatus };
   }
+  async warmup() {}
   async prepareDevice() {}
   async generate(prompt: string, opts: GenerateOptions): Promise<Generated> {
     this.prompts.push(prompt);
@@ -114,5 +115,34 @@ describe('HybridAiService', () => {
     b.deviceStatus = 'unavailable';
     await expect(ask(new HybridAiService(b, 'live'), 'What is our price per kg to Abuja?', {}, DEFAULT_POLICY, true)).rejects.toThrow(/offline/);
     setLiveOffline(false);
+  });
+});
+
+describe('HybridAiService small talk', () => {
+  it('answers a greeting without searching files or calling the model', async () => {
+    const b = new FakeBackend();
+    const res = await ask(new HybridAiService(b, 'live'), 'hi');
+    expect(res.answer.toLowerCase()).toMatch(/^hi/);
+    expect(res.answer).not.toBe(INITIAL_ASSISTANT.unknownReply);
+    expect(res.answer).toMatch(/files|notes|assistant/i);
+    expect(res.sources).toEqual([]);
+    expect(b.calls).toHaveLength(0);
+    expect(b.prompts).toHaveLength(0);
+    expect(res.decision.origin).toBe('on_device');
+  });
+
+  it('explains what it can do in the current workspace, without demanding a document', async () => {
+    const b = new FakeBackend();
+    const res = await ask(new HybridAiService(b, 'live'), 'what can you do');
+    expect(res.answer).not.toMatch(/I do not have that/);
+    expect(res.answer.toLowerCase()).toMatch(/file|faq|polic|question/);
+    expect(b.calls).toHaveLength(0);
+  });
+
+  it('still uses the unknown-reply when a real question matches nothing', async () => {
+    const b = new FakeBackend();
+    const res = await ask(new HybridAiService(b, 'live'), 'zebra quantum pineapple');
+    expect(res.answer).toBe(INITIAL_ASSISTANT.unknownReply);
+    expect(b.calls).toHaveLength(0);
   });
 });

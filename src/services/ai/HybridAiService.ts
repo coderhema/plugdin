@@ -6,7 +6,9 @@ import { retrievePassages } from '../knowledge/retrieve';
 import { estimateTokens } from '../knowledge/text';
 import type { Passage } from '../knowledge/types';
 import type { ModelBackend } from './backend';
+import { CloudConsentError, JobBlockedError } from './errors';
 import { buildAskPrompt, extractCitations, tonePrompt } from './prompts';
+import { buildSmallTalkPrompt, detectSmallTalk, isPureGreeting, smallTalkReply } from './smallTalk';
 import {
   DEVICE_PASSAGES,
   decideRoute,
@@ -31,6 +33,7 @@ interface Plan {
   context: Passage[];
   noMatch: boolean;
   touchesConfidential: boolean;
+  smallTalk?: import('./smallTalk').SmallTalkKind;
 }
 
 const MAX_CHUNKS_PER_DOC = 40;
@@ -55,6 +58,13 @@ export class HybridAiService implements AiService {
     this.engineLabel = backend.label;
   }
 
+  async warmup(): Promise<void> {
+    await knowledgeBase.load();
+    await Promise.all([this.backend.warmup(), this.backend.device().then((info) => {
+      this.deviceStatus = info.status;
+    })]);
+  }
+
   async getDeviceStatus() {
     await knowledgeBase.load();
     const info = await this.backend.device();
@@ -67,6 +77,18 @@ export class HybridAiService implements AiService {
   }
 
   private async plan(req: AskRequest, policy: Policy): Promise<Plan> {
+    const smallTalk = detectSmallTalk(req.question);
+    if (smallTalk) {
+      const empty = {
+        estTokens: Math.ceil(req.question.length / 4),
+        docsTouched: 0,
+        pagesTouched: 0,
+        origin: 'on_device' as const,
+        reason: 'Short greeting or small talk — no file search.',
+      };
+      return { decision: empty, context: [], noMatch: false, touchesConfidential: false, smallTalk };
+    }
+
     await knowledgeBase.load();
     if (this.mode === 'live') this.deviceStatus = (await this.backend.device()).status;
     else this.deviceStatus = 'ready';
@@ -144,20 +166,67 @@ export class HybridAiService implements AiService {
     opts: { onToken: (t: string) => void; allowCloudOnce?: boolean; signal?: AbortSignal }
   ): Promise<AskResult> {
     const started = performance.now();
+    let ttftMs = 0;
+    const markFirst = (() => {
+      let once = false;
+      return () => {
+        if (!once) {
+          once = true;
+          ttftMs = Math.round(performance.now() - started);
+        }
+      };
+    })();
+    const onToken = (t: string) => {
+      if (t) markFirst();
+      opts.onToken(t);
+    };
+
     const plan = await this.plan(req, policy);
     const { decision } = plan;
     const assistant = getLiveAssistant();
 
-    if (decision.blocked) throw new Error(decision.reason);
+    if (decision.blocked) throw new JobBlockedError(decision);
     if (decision.origin === 'cloud') {
       if (getLiveOffline()) throw new Error('You are offline, so cloud jobs are unavailable. Narrow the question or reconnect.');
-      if (decision.needsConsent && !opts.allowCloudOnce) throw new Error('This job needs your OK before it goes to the cloud.');
+      if (decision.needsConsent && !opts.allowCloudOnce) throw new CloudConsentError(decision);
+    }
+
+    if (plan.smallTalk) {
+      const kind = plan.smallTalk;
+      if (isPureGreeting(kind) || kind === 'how_are_you' || kind === 'capabilities') {
+        const text = smallTalkReply(kind, assistant);
+        onToken(text);
+        return {
+          decision: { ...decision, needsConsent: false },
+          answer: text,
+          sources: [],
+          durationMs: Math.round(performance.now() - started),
+          ttftMs,
+        };
+      }
+      // Longer small talk (reserved): lean Firebase AI Logic call, no passages.
+      const prompt = buildSmallTalkPrompt(assistant, req.question, req.history);
+      const cloudFallbackAllowed =
+        policy.mode !== 'device_only' && !req.privateMode && !policy.askBeforeCloud && !getLiveOffline();
+      const gen = await this.backend.generate(prompt, {
+        origin: 'on_device',
+        cloudFallbackAllowed,
+        onToken,
+        signal: opts.signal,
+      });
+      return {
+        decision: { ...decision, origin: gen.origin, needsConsent: false },
+        answer: gen.text.trim(),
+        sources: [],
+        durationMs: Math.round(performance.now() - started),
+        ttftMs,
+      };
     }
 
     if (plan.noMatch) {
       const text = assistant.unknownReply;
-      opts.onToken(text);
-      return { decision: { ...decision, needsConsent: false }, answer: text, sources: [], durationMs: Math.round(performance.now() - started) };
+      onToken(text);
+      return { decision: { ...decision, needsConsent: false }, answer: text, sources: [], durationMs: Math.round(performance.now() - started), ttftMs };
     }
 
     const prompt = buildAskPrompt(assistant, req.question, plan.context, req.history);
@@ -172,7 +241,7 @@ export class HybridAiService implements AiService {
     const gen = await this.backend.generate(prompt, {
       origin: decision.origin,
       cloudFallbackAllowed,
-      onToken: opts.onToken,
+      onToken,
       signal: opts.signal,
     });
 
@@ -199,7 +268,7 @@ export class HybridAiService implements AiService {
                 ? 'The device model was not available for this request, so the SDK used the cloud.'
                 : 'The SDK answered on this device.',
           };
-    return { decision: finalDecision, answer: text, sources, durationMs: Math.round(performance.now() - started) };
+    return { decision: finalDecision, answer: text, sources, durationMs: Math.round(performance.now() - started), ttftMs };
   }
 
   async draftToneSample(tone: 'plain' | 'formal' | 'warm', rules: string[]): Promise<string> {

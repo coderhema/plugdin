@@ -97,13 +97,27 @@ export function ChatMessage({
           <OriginBadge origin={message.decision.origin} />
         )}
         {message.streaming && (
-          <span className="text-xs font-mono text-smoke">Working out answer…</span>
+          <span className="text-xs font-mono text-smoke inline-flex items-center gap-1.5">
+            <span className="typing-dots" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+            <span>{message.text ? 'Replying…' : 'Typing…'}</span>
+          </span>
         )}
       </div>
 
       <p className="text-[14px] text-ink leading-[1.65] break-words max-w-[65ch] pl-8 whitespace-pre-line">
         {message.text}
-        {message.streaming && (
+        {message.streaming && !message.text && (
+          <span className="typing-dots typing-dots-lg" aria-label="Typing">
+            <span />
+            <span />
+            <span />
+          </span>
+        )}
+        {message.streaming && message.text && (
           <span
             aria-hidden="true"
             className="inline-block w-1.5 h-4 align-middle ml-1 bg-accent"

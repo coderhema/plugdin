@@ -15,12 +15,12 @@ export function systemInstruction(a: AssistantProfile): string {
     `${role} ${a.jobLine}`,
     `Tone: ${TONE[a.tone]}`,
   ];
-  if (a.alwaysDo.length) lines.push(`Always:\n${a.alwaysDo.map((r) => `- ${r}`).join('\n')}`);
-  if (a.neverDo.length) lines.push(`Never:\n${a.neverDo.map((r) => `- ${r}`).join('\n')}`);
+  if (a.alwaysDo.length) lines.push(`Always: ${a.alwaysDo.join('; ')}`);
+  if (a.neverDo.length) lines.push(`Never: ${a.neverDo.join('; ')}`);
   lines.push(
-    'Answer only from the numbered passages you are given. Cite each passage you used like [1] or [2] right after the fact it supports. Use only those [n] markers to cite: do not write file names, page numbers or the word Source in the answer, the app shows them.',
+    'Answer only from the numbered passages. Cite a used passage as [1] or [2] right after the fact. Do not write file names, page numbers or the word Source — the app shows them.',
     `If the passages do not contain the answer, reply exactly: ${a.unknownReply}`,
-    'Do not use outside knowledge. Do not invent numbers. Keep the answer under 120 words unless asked for more.'
+    'Do not use outside knowledge. Do not invent numbers. Keep the answer under 80 words unless asked for more.'
   );
   return lines.join('\n');
 }
@@ -33,13 +33,13 @@ export function buildAskPrompt(
 ): string {
   const ctx = passages.map((p, i) => `[${i + 1}] (${p.docName}, ${p.locator})\n${p.text}`).join('\n\n');
   const recent = history
-    .slice(-4)
-    .map((h) => `${h.role === 'user' ? 'User' : a.name}: ${h.text.replace(/\s+/g, ' ').slice(0, 300)}`)
+    .slice(-2)
+    .map((h) => `${h.role === 'user' ? 'User' : a.name}: ${h.text.replace(/\s+/g, ' ').slice(0, 200)}`)
     .join('\n');
   return [
     systemInstruction(a),
     `Passages:\n${ctx}`,
-    recent ? `Earlier in this chat:\n${recent}` : '',
+    recent ? `Earlier:\n${recent}` : '',
     `Question: ${question}`,
     'Answer:',
   ]
@@ -54,6 +54,7 @@ export function extractCitations(text: string, passages: Passage[]): { text: str
   const cited = [...used].filter((n) => n >= 1 && n <= passages.length).map((n) => passages[n - 1]);
   const clean = text
     .replace(/\s*\[(?:\d{1,2})(?:\s*,\s*\d{1,2})*\]/g, '')
+    .replace(/\n+(?:Reply|Answer)\s*:?\s*$/i, '')
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
   return { text: clean, cited };

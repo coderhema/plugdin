@@ -7,6 +7,7 @@ import type { DeviceInfo, GenerateOptions, Generated, ModelBackend } from './bac
 export class ExtractiveBackend implements ModelBackend {
   readonly label = 'Extractive check (no model)';
 
+  async warmup() {}
   async device(): Promise<DeviceInfo> {
     return { status: 'ready', detail: 'extractive check · no model' };
   }

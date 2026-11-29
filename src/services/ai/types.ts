@@ -32,6 +32,8 @@ export interface AskResult {
   answer: string;
   sources: Source[];
   durationMs: number;
+  /** Milliseconds until the first streamed token (or the full instant reply). */
+  ttftMs?: number;
 }
 
 export interface Policy {
@@ -50,6 +52,8 @@ export interface AiService {
   /** Short human label, e.g. "Firebase AI Logic" or "Demo data". */
   readonly engineLabel: string;
   getDeviceStatus(): Promise<{ status: DeviceStatus; progress?: number; detail: string }>;
+  /** Load the SDK, local index and (for Firebase) the model client so the first question is not a cold start. */
+  warmup(): Promise<void>;
   prepareDevice(onProgress: (pct: number) => void): Promise<void>;
   planRoute(req: AskRequest, policy: Policy): Promise<RouteDecision>; // no model call: decides where it WOULD run
   ask(
