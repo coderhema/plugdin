@@ -1,49 +1,62 @@
 # Plugdin
 
-Ask questions of your own business files. Plugdin shows, on every answer, whether it was worked out **on this device** or **in the cloud**, and lets the owner decide what is allowed to leave the device.
+Plugdin is an enterprise assistant that **carries out actions** — schedule a meeting, draft an email, append a row to a sheet, search Drive — and still answers questions from your own files. Every write waits for your approval. Nothing is sent until you press Approve. Emails are drafted only; Plugdin never sends them.
 
 **Live demo:** [https://plugdin-ai.web.app](https://plugdin-ai.web.app)
 
-Built for the [Firebase Hybrid AI Hackathon](https://firebasehybridaihackathon.devpost.com/) (2026). All model inference goes through [Firebase AI Logic](https://firebase.google.com/docs/ai-logic/hybrid-on-device-inference) so the app can run on-device when Gemini Nano is available and fall back to the cloud when it is not.
+Built for the [Firebase Hybrid AI Hackathon](https://firebasehybridaihackathon.devpost.com/) (2026). All model inference goes through [Firebase AI Logic](https://firebase.google.com/docs/ai-logic/hybrid-on-device-inference). Tool-calling plans run in the cloud (on-device Gemini Nano does not support function calling). You can use the app without signing in: actions then run as a clearly labelled **Preview, not sent**.
+
+## Agentic actions
+
+1. **Ask for an action.** For example: “Schedule a meeting with the Lagos team Friday 10am and email them the agenda from policy.pdf.” Business and Personal workspaces include action starter chips.
+2. **Plan.** Firebase AI Logic in the cloud proposes tool calls (`create_calendar_event`, `draft_email`, `append_sheet_row`, `create_sheet`, `search_drive`, `read_drive_doc`, plus local `create_task`, `create_note` and `summarize_file`). If the cloud planner is unavailable, a local heuristic plans the same tools.
+3. **Confirm.** Each write shows a card with what, where and the details, and **Approve**, **Edit** and **Cancel**. Approve runs that step only.
+4. **Run or preview.** With **Connect Google** (optional Firebase Auth Google sign-in and incremental OAuth scopes) the approved step calls Google’s REST APIs in the browser, using your access token. Without a connection, the same card runs as **Preview, not sent**. Results include links (Calendar event, Gmail draft, Sheet, Drive file). An Actions panel keeps a history.
+
+Connect Google requests:
+
+- `calendar.events`
+- `gmail.compose` (drafts only — never send)
+- `spreadsheets`
+- `drive.readonly`
+
+The access token is kept in memory only. After a reload you may need to click Reconnect Google before a live write.
+
+**Confidential files** never leave this device for planning, embeddings or Google APIs unless you tick **Include a redacted excerpt** on the confirm card. The cloud planner is given file names only for Confidential documents, never their contents.
+
+The app still works if you never connect Google, and still answers ordinary questions from files you add.
 
 ## Two use cases
 
 On the first screen you pick how you will use Plugdin. The choice is saved in this browser, and you can switch it from the sidebar.
 
-- **Business.** Set up your business, its documents, FAQs and policies. The assistant answers staff or customer questions from those files. Confidential documents stay on this device.
-- **Personal.** Keep your own notes and documents, and get private answers on this device when it can run the model. Mark sensitive notes as Confidential so they never go to the cloud.
+- **Business.** An enterprise assistant for your business: schedule meetings, draft email, update sheets, and answer from your files. Confidential documents stay on this device.
+- **Personal.** A private assistant for your notes: set reminders, draft messages, keep tasks, and get answers on this device when it can run the model.
 
-Both use cases still send every model call through Firebase AI Logic hybrid inference. No other model provider is used.
-
-The fictional Okafor Freight workspace is optional. A low-key **Try a sample** link on the opening screen loads it if you want to look around first. The app works fully without it: your own setup starts with no sample files.
+The fictional Okafor Freight workspace is optional. A low-key **Try a sample** link on the opening screen loads it if you want to look around first.
 
 ## How hybrid inference works
 
-1. **Add files.** PDF (text), CSV, TXT or Markdown. They are read in the browser (pdf.js for PDFs), split into passages and stored in IndexedDB on this device. Adding a file does not upload it.
-2. **Ask.** A BM25 search over those passages picks the relevant text. No embeddings and no network are used for retrieval.
-3. **Route.** `src/services/ai/router.ts` decides where the job runs, using your policy:
+1. **Add files.** PDF (text), Word (.docx), CSV, TXT or Markdown. They are read in the browser (pdf.js, mammoth), split into passages of about 500–800 tokens with overlap, and stored in IndexedDB on this device. Adding a file does not upload it.
+2. **Ask.** A BM25 search over those passages picks the relevant text. No embeddings and no network are used for retrieval. Short greetings and small talk skip retrieval and can be answered instantly on this device.
+3. **Route.** `src/services/ai/router.ts` decides where a question runs, using your policy:
    - a short question, a few passages, and nothing too large → **on this device** (Gemini Nano through Firebase AI Logic);
    - long documents, many documents, or a browser that cannot run Nano → **cloud** (Gemini Flash Lite through Firebase AI Logic), and Plugdin asks first;
    - **Confidential** files never go to the cloud. If a job would need that, Plugdin stops and says why;
    - **Private mode** and a *device only* policy block anything that would leave the device.
-4. **Answer with sources.** The prompt contains only the selected passages. The reply cites the file and page or row. The badge shows where the SDK says the answer actually ran (`response.inferenceSource`), not only where we planned it.
+4. **Actions** are planned with cloud function calling (or the local heuristic) and never execute a write without your approval.
+5. **Answer with sources.** Question answers cite the file and page or part. The badge shows where the SDK says the answer actually ran (`response.inferenceSource`).
 
-On-device inference needs desktop Chrome 139+ (or a Chromebook Plus) with Gemini Nano available. On a phone the device status shows that on-device AI is unavailable, and non-Confidential jobs go to the cloud after you agree.
+On-device inference needs desktop Chrome 139+ (or a Chromebook Plus) with Gemini Nano available. On a phone, non-Confidential questions go to the cloud after you agree.
 
-`src/services/ai/firebaseBackend.ts` is the only file that imports Firebase. Three model instances share one `getAI` call:
-
-- `InferenceMode.PREFER_ON_DEVICE` with a cloud model, used only when the policy, Private mode and file labels all allow a silent fallback;
-- `ONLY_ON_DEVICE` otherwise;
-- `ONLY_IN_CLOUD` for jobs the router sent to the cloud after consent.
-
-App Check can be initialised with reCAPTCHA Enterprise before the first model call when a site key (or a localhost debug token) is set. With neither, App Check is skipped and calls go out unattested, which only works while the Firebase project does not enforce App Check.
+`src/services/firebase/app.ts` initialises the shared Firebase app (Auth and AI Logic). App Check can be initialised with reCAPTCHA Enterprise when a site key (or a localhost debug token) is set. With neither, App Check is skipped and calls go out unattested, which only works while the Firebase project does not enforce App Check.
 
 ## Run it
 
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm test           # router, retrieval, ingest and service tests (no network)
+npm test           # router, retrieval, ingest, actions and service tests (no network)
 npm run build      # type-checks, then writes ./dist
 ```
 
@@ -51,8 +64,8 @@ npm run build      # type-checks, then writes ./dist
 
 | Mode | When | What you get |
 |---|---|---|
-| **Live** | Firebase variables set in `.env.local` | Real Firebase AI Logic hybrid inference |
-| **Demo** | No config, or `?demo=1` | Scripted sample workspace (Okafor Freight). No model is called. |
+| **Live** | Firebase variables set in `.env.local` | Real Firebase AI Logic hybrid inference, plus live Google actions after Connect Google |
+| **Demo** | No config, or `?demo=1` | Scripted sample workspace (Okafor Freight). No model is called. Actions still plan and can be previewed. |
 | **Extractive check** | `?engine=extractive` | Real ingest, retrieval and routing; answers are quoted passages, not a model. For checking the pipeline without Firebase. |
 
 ### Firebase setup (live mode)
@@ -63,6 +76,24 @@ npm run build      # type-checks, then writes ./dist
 4. For local development, set `VITE_APPCHECK_DEBUG_TOKEN=true`, open the app on `localhost`, copy the debug token the SDK prints in the console, and register it under App Check → Manage debug tokens. The token is only read on `localhost`. Never put one in a deployed build.
 
 The Firebase web `apiKey` in the client config is a public identifier for the project, not a secret, but App Check debug tokens, service account keys and `.env.local` values are secrets and must stay out of the repo.
+
+### Connect Google (required for live actions)
+
+Google sign-in uses Firebase Authentication. Until the Google provider is enabled, Connect Google will fail (the Identity Toolkit API returns `CONFIGURATION_NOT_FOUND`) and actions stay in preview.
+
+1. Open [Firebase Authentication](https://console.firebase.google.com/project/plugdin-ai/authentication) for project `plugdin-ai`.
+2. If you see **Get started**, click it to enable Authentication.
+3. Open **Sign-in method**, enable **Google**, set a project support email, and save.
+4. Under **Settings → Authorized domains**, confirm `plugdin-ai.web.app`, `plugdin-ai.firebaseapp.com` and `localhost` are listed.
+5. Open the [OAuth consent screen](https://console.cloud.google.com/apis/credentials/consent?project=plugdin-ai). If the app is in External testing, add the Google account you will sign in with as a test user. Confirm the scopes above are allowed.
+6. Reload [https://plugdin-ai.web.app](https://plugdin-ai.web.app), click **Connect Google**, and accept the permissions.
+
+Calendar and Gmail APIs are already enabled on `plugdin-ai` (unauthenticated probes return OAuth-required errors, not `SERVICE_DISABLED`). Sheets and Drive probes returned `PERMISSION_DENIED` / `ACCESS_DENIED` (“Permission denied on the service”) rather than `SERVICE_DISABLED`, which usually means the API is on but the web API key cannot call it. If a live, signed-in call later reports `SERVICE_DISABLED`, enable the API in the library:
+
+- [Calendar API](https://console.developers.google.com/apis/api/calendar-json.googleapis.com/overview?project=plugdin-ai)
+- [Gmail API](https://console.developers.google.com/apis/api/gmail.googleapis.com/overview?project=plugdin-ai)
+- [Sheets API](https://console.developers.google.com/apis/api/sheets.googleapis.com/overview?project=plugdin-ai)
+- [Drive API](https://console.developers.google.com/apis/api/drive.googleapis.com/overview?project=plugdin-ai)
 
 ### Deploy to Firebase Hosting
 
@@ -78,24 +109,28 @@ npx firebase-tools deploy --only hosting
 ## Tech stack
 
 - React 19, TypeScript and Vite, with Tailwind CSS 4
-- Firebase JS SDK (AI Logic hybrid inference and optional App Check)
+- Firebase JS SDK (AI Logic hybrid inference, Auth for optional Google sign-in, and optional App Check)
+- Google Calendar, Gmail, Sheets and Drive REST APIs, called in the browser with the user’s OAuth token
 - pdf.js and mammoth for in-browser PDF and Word (.docx) text, BM25 retrieval, IndexedDB for on-device storage
 - Firebase Hosting for the static build
 - A small zero-dependency Node stdio MCP server you can download from the MCP panel
 
 ## What is real and what is not yet
 
-**Real:** short greetings and small talk (answered instantly, no file search), file reading and storage on this device (PDF, Word .docx, CSV, TXT, Markdown), chunking (~500–800 tokens with overlap) into IndexedDB, BM25 retrieval of the top-k chunks into the prompt, on-answer citations (file name and page or part), routing and the Confidential / Private / device-only rules, Firebase AI Logic hybrid calls (verified live: cloud answers, SDK-reported origin badge, citations), per-answer origin badge, and an offline app shell. App Check is wired in code, but has not been verified against a project that enforces it. The Firebase AI Logic web SDK does not yet expose embeddings, so retrieval is local BM25. Confidential file text is never sent off-device for indexing or embedding.
+**Real:** agentic action planning (cloud function calling with a local heuristic fallback), human-in-the-loop confirm cards, dry-run previews when Google is not connected, live Google writes after Connect Google and Approve (Calendar events, Gmail drafts only, Sheets, Drive search/read), local tasks and notes, short greetings and small talk, file reading and storage on this device (PDF, Word .docx, CSV, TXT, Markdown), chunking (~500–800 tokens with overlap) into IndexedDB, BM25 retrieval, citations, routing and the Confidential / Private / device-only rules, Firebase AI Logic hybrid calls, per-answer origin badge, and an offline app shell. App Check is wired in code, but has not been verified against a project that enforces it. The Firebase AI Logic web SDK does not yet expose embeddings, so retrieval is local BM25. Confidential file text is never sent off-device for indexing, embedding or Google APIs unless you explicitly approve a redacted excerpt.
 
-**Not yet:** Excel files (the UI says so and suggests CSV), older `.doc` Word files, images and scanned PDFs (no OCR), Drive / Email / Website connectors (shown as previews), team accounts and hosted API keys (the Team, API key and MCP access-key screens are interface mock-ups), and webhook tools (the test console does not call your URL).
+**Not yet:** auto-sending email (by design), Excel files (the UI says so and suggests CSV), older `.doc` Word files, images and scanned PDFs (no OCR), team accounts and hosted API keys (the Team, API key and MCP access-key screens are interface mock-ups), and webhook tools (the test console does not call your URL). The older Connections list may still show preview tiles; use **Connect Google** for live Calendar, Gmail, Sheets and Drive.
 
 ## Local MCP server download
 
-The MCP panel can download `plugdin-mcp-<company>.zip`: a zero-dependency Node 18+ stdio MCP server (`src/mcp/server.mjs`), the workspace's passages and rules as `knowledge.json`, a README, and setup files for Claude Desktop, Cursor and VS Code. Tools include `get_rules`, `list_files`, `search_knowledge` and `read_file`. Confidential files are never written to the bundle, because an MCP app sends tool output to its own model, which is usually in the cloud. A device-only policy disables the download. `npm test` builds the bundle, checks it is a valid zip with no Confidential text, and drives the extracted server over stdio.
+The MCP panel can download `plugdin-mcp-<company>.zip`: a zero-dependency Node 18+ stdio MCP server (`src/mcp/server.mjs`), the workspace’s passages and rules as `knowledge.json`, a README, and setup files for Claude Desktop, Cursor and VS Code. Tools include `get_rules`, `list_files`, `search_knowledge` and `read_file`. Confidential files are never written to the bundle, because an MCP app sends tool output to its own model, which is usually in the cloud. A device-only policy disables the download. `npm test` builds the bundle, checks it is a valid zip with no Confidential text, and drives the extracted server over stdio.
 
 ## Layout
 
 ```
+src/services/firebase/    shared Firebase app init (Auth + AI Logic + App Check)
+src/services/google/      optional Google sign-in and REST helpers
+src/services/actions/     tool declarations, planner, redaction, executor
 src/services/ai/          router, prompts, HybridAiService, Firebase + extractive backends, demo MockAiService
 src/services/knowledge/   ingest (pdf/docx/csv/txt), chunking, BM25, IndexedDB store
 src/sample/               text behind the sample workspace

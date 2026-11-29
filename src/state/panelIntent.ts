@@ -1,5 +1,5 @@
 /** Lets the footer on the setup page ask the workspace to open on a given panel once it exists. */
-export type PanelId = 'files' | 'rules' | 'mcp' | 'team';
+export type PanelId = 'files' | 'rules' | 'mcp' | 'team' | 'actions';
 export interface PanelIntent {
   panel: PanelId;
   /** id of an element inside the panel to scroll to */

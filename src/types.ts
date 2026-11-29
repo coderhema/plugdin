@@ -1,4 +1,5 @@
 import type { Origin, Policy, RouteDecision, Sensitivity, Source } from './services/ai/types';
+import type { ActionPlan } from './services/actions/types';
 
 export type DocType = 'PDF' | 'Sheet' | 'Doc' | 'CSV';
 export type DocParseStatus = 'indexed' | 'indexing' | 'parse_failed';
@@ -111,6 +112,7 @@ export interface ChatMessageItem {
   durationMs?: number;
   questionText?: string;
   streaming?: boolean;
+  actionPlan?: ActionPlan;
 }
 
 export interface ChatThread {

@@ -38,32 +38,13 @@ export class FirebaseBackend implements ModelBackend {
   private init(): Promise<Models> {
     if (!this.models) {
       this.models = (async () => {
-        const [appMod, checkMod, ai] = await Promise.all([
-          import('firebase/app'),
-          import('firebase/app-check'),
+        const [{ getFirebaseApp }, ai] = await Promise.all([
+          import('../firebase/app'),
           import('firebase/ai'),
         ]);
-        const app =
-          appMod.getApps()[0] ??
-          appMod.initializeApp({
-            apiKey: this.cfg.apiKey,
-            authDomain: this.cfg.authDomain,
-            projectId: this.cfg.projectId,
-            appId: this.cfg.appId,
-          });
-        // App Check is optional. Without a reCAPTCHA site key (and no debug token) it is skipped and calls go
-        // out unattested. That only works while the Firebase project does not enforce App Check.
-        const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-        // Debug tokens are for local development only. A token baked into a deployed bundle would be public.
-        if (this.cfg.appCheckDebugToken && local) {
-          window.FIREBASE_APPCHECK_DEBUG_TOKEN =
-            this.cfg.appCheckDebugToken === 'true' ? true : this.cfg.appCheckDebugToken;
-        }
-        if (this.cfg.recaptchaSiteKey || (this.cfg.appCheckDebugToken && local)) {
-          checkMod.initializeAppCheck(app, {
-            provider: new checkMod.ReCaptchaEnterpriseProvider(this.cfg.recaptchaSiteKey || 'debug-only'),
-            isTokenAutoRefreshEnabled: true,
-          });
+        const app = await getFirebaseApp();
+        if (!app) {
+          throw new Error('Firebase is not configured.');
         }
         const fb = ai.getAI(app, { backend: new ai.GoogleAIBackend() });
         const inCloudParams = {

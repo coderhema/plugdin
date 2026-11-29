@@ -58,7 +58,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     id: 'business',
     title: 'Business',
     blurb:
-      'Set up your business, its documents, FAQs and policies. Answer staff or customer questions. Confidential files stay on this device.',
+      'An enterprise assistant for your business: schedule meetings, draft email, update sheets, and answer from your files. Confidential documents stay on this device.',
     headline: 'Your team keeps asking where things are',
     subhead:
       'Plugdin answers from your own files. Name your business and your assistant, then add price lists, FAQs and policies.',
@@ -77,14 +77,14 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     unknownReply: (workspaceName) =>
       `I do not have that in ${workspaceName}’s files yet. Drop the latest document in Files so I can read it.`,
     jobLine: (workspaceName) =>
-      `Answers staff and customer questions from ${workspaceName}’s files, FAQs and policies, and shows whether each reply ran on this device or in the cloud.`,
+      `Carries out approved actions for ${workspaceName} — calendar, email drafts, sheets and Drive — and answers from your files, showing whether each reply ran on this device or in the cloud.`,
     roleLine: (assistantName, workspaceName) =>
       `You are ${assistantName}, the assistant for ${workspaceName}.`,
     smallTalkIntro: (assistantName, workspaceName) =>
-      `I’m ${assistantName}, the assistant for ${workspaceName}. I can answer staff or customer questions from your files, FAQs and policies — Confidential ones stay on this device. What do you need?`,
-    emptyTitle: (assistantName) => `Ask ${assistantName} about your files`,
+      `I’m ${assistantName}, the assistant for ${workspaceName}. I can schedule meetings, draft email, update a sheet, search Drive, or answer from your files. Confidential ones stay on this device. What do you need?`,
+    emptyTitle: (assistantName) => `Ask ${assistantName} to do something`,
     emptyBody: (assistantName, workspaceName, policySummary) =>
-      `${assistantName} reads ${workspaceName}’s files and shows where each answer came from. Type @ to pick one file. ${policySummary}.`,
+      `${assistantName} can schedule a meeting, draft an email, update a sheet or search Drive for ${workspaceName} — every write waits for your approval. ${assistantName} also answers from your files. ${policySummary}.`,
     composerLabel: 'Describe your business and assistant name',
     composerPlaceholder:
       'e.g. We are Kola Bakery in Lagos, call our assistant Tola, and help with wholesale prices…',
@@ -126,10 +126,10 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
       },
     ],
     workspaceStarters: [
-      { label: 'Hours and location', route: 'From your files', question: 'What are our opening hours and where are we based?' },
-      { label: 'Price or rate', route: 'From your files', question: 'What is our current price or rate for a standard order?' },
-      { label: 'Return policy', route: 'From your files', question: 'What is our return or refund policy?' },
-      { label: 'Staff policy', route: 'Confidential stays here', question: 'What does our staff policy say about leave?' },
+      { label: 'Schedule Friday standup', route: 'Action · Calendar', question: 'Schedule a meeting with the Lagos team Friday 10am and email them the agenda from the policy file.' },
+      { label: 'Draft a team email', route: 'Action · Gmail draft', question: 'Draft an email to the team with a short agenda for Friday’s standup.' },
+      { label: 'Log today’s figures', route: 'Action · Sheets', question: 'Log today’s sales figures 12, 8, 3 in a new spreadsheet called Weekly figures.' },
+      { label: 'Find a file in Drive', route: 'Action · Drive', question: 'Search Drive for the latest policy document.' },
     ],
     launchNeedWorkspaceName: true,
     filesHintEmpty: 'No files yet — drop price lists, FAQs or policies anytime',
@@ -141,7 +141,7 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     id: 'personal',
     title: 'Personal',
     blurb:
-      'Keep your own notes and documents, and get private answers on this device when it can run the model.',
+      'A private assistant for your notes: set reminders, draft messages, keep tasks, and get answers on this device when it can run the model.',
     headline: 'Your notes, on this device',
     subhead:
       'Plugdin reads files you add in this browser. Name your assistant, and mark anything sensitive as Confidential so it never goes to the cloud.',
@@ -160,14 +160,14 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
     unknownReply: (workspaceName) =>
       `I do not have that in ${workspaceName} yet. Drop the note or document in Files so I can read it.`,
     jobLine: (workspaceName) =>
-      `Answers from your own notes and documents in ${workspaceName}, preferring this device, and never sending Confidential files to the cloud.`,
+      `Carries out approved actions for ${workspaceName} and answers from your own notes and documents, preferring this device, and never sending Confidential files to the cloud.`,
     roleLine: (assistantName, workspaceName) =>
       `You are ${assistantName}, a private assistant for the notes and documents in ${workspaceName}.`,
     smallTalkIntro: (assistantName, workspaceName) =>
-      `I’m ${assistantName}. I can help from your notes and documents in ${workspaceName}, on this device when I can. What would you like to look up?`,
-    emptyTitle: (assistantName) => `Ask ${assistantName} about your notes`,
+      `I’m ${assistantName}. I can schedule a reminder, draft a message, save a task, or look things up from your notes in ${workspaceName}, on this device when I can. What do you need?`,
+    emptyTitle: (assistantName) => `Ask ${assistantName} to help`,
     emptyBody: (assistantName, workspaceName, policySummary) =>
-      `${assistantName} reads ${workspaceName} on this device and shows where each answer came from. Type @ to pick one file. ${policySummary}.`,
+      `${assistantName} can set a reminder, draft a message or save a task, and also reads ${workspaceName} on this device. Every write waits for your approval. ${policySummary}.`,
     composerLabel: 'Describe these files and what to call your assistant',
     composerPlaceholder:
       'e.g. These are my study notes. Call my assistant Sam and keep answers on this device.',
@@ -209,10 +209,10 @@ export const SCENARIOS: Record<ScenarioId, ScenarioDefinition> = {
       },
     ],
     workspaceStarters: [
-      { label: 'Summarise my notes', route: 'From your files', question: 'Summarise the key points in my notes.' },
-      { label: 'Find a date', route: 'From your files', question: 'What dates or deadlines are in my documents?' },
-      { label: 'What did I write?', route: 'From your files', question: 'What did I write about the most important topic in these notes?' },
-      { label: 'Keep this private', route: 'On this device', question: 'Which of my files are marked Confidential and stay on this device?' },
+      { label: 'Remind me Friday 10am', route: 'Action · Calendar', question: 'Schedule a reminder on Friday at 10am called Review my notes.' },
+      { label: 'Draft a message', route: 'Action · Gmail draft', question: 'Draft an email to myself summarising what I need to do next.' },
+      { label: 'Add a task', route: 'Action · This device', question: 'Add a task to review my notes this weekend.' },
+      { label: 'Find a file in Drive', route: 'Action · Drive', question: 'Search Drive for my latest notes.' },
     ],
     launchNeedWorkspaceName: false,
     filesHintEmpty: 'No files yet — drop your notes or documents anytime',

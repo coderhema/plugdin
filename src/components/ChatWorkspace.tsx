@@ -3,13 +3,21 @@ import { addFiles } from '../services/knowledge/addFiles';
 import { useAi } from '../services/ai/AiProvider';
 import { CloudConsentError, JobBlockedError } from '../services/ai/errors';
 import type { RouteDecision } from '../services/ai/types';
+import { applyStepEdits, looksLikeAction, planActions } from '../services/actions/plan';
+import { executeStep } from '../services/actions/execute';
+import type { ActionPlan } from '../services/actions/types';
+import { useGoogleSession } from '../services/google/GoogleSession';
 import { SCENARIOS } from '../scenarios';
+import { useActionLog } from '../state/actionLog';
 import { useAppStore } from '../state/AppStore';
 import type { ChatMessageItem } from '../types';
+import { ActionConfirmCard } from './ActionConfirmCard';
+import { ActionResultCard } from './ActionResultCard';
 import { Avatar } from './Avatar';
 import { DeviceAndOfflineBanners, RouteInterruptCards } from './ChatBanners';
 import { ChatMessage } from './ChatMessage';
 import { Composer } from './Composer';
+import { ConnectGoogleButton } from './ConnectGoogleButton';
 import { MessageIcon, ShuffleIcon, SidebarIcon } from './Icons';
 import { SiteFooter } from './SiteFooter';
 import { WhyHereDrawer } from './WhyHereDrawer';
@@ -26,32 +34,9 @@ interface ChatWorkspaceProps {
   onToggleInspector: () => void;
   queuedMentionDocId?: string | null;
   onConsumeQueuedMention?: () => void;
-  onOpenPanel?: (tab: 'files' | 'rules' | 'mcp' | 'team', anchor?: string) => void;
+  onOpenPanel?: (tab: 'files' | 'rules' | 'mcp' | 'team' | 'actions', anchor?: string) => void;
 }
 
-const FREIGHT_STARTER_PROMPTS: { label: string; route: string; question: string }[] = [
-  {
-    label: 'Price per kg to Abuja',
-    route: 'On this device · 1 sheet',
-    question: 'What is our price per kg to Abuja?',
-  },
-  {
-    label: 'Apapa customs checklist',
-    route: 'On this device · 1 PDF',
-    question: 'What is on our customs checklist for Apapa?',
-  },
-  {
-    label: 'Compare 3 docs on margin drop',
-    route: 'Cloud · 3 docs, 84 p.',
-    question:
-      'Compare our Abuja rates, driver overtime rules, and 2025 corridor report to find where margins dropped',
-  },
-  {
-    label: 'Summarise 68-page Confidential audit',
-    route: 'Blocked · Confidential',
-    question: 'Summarise the full 68-page fleet insurance and customs audit schedule',
-  },
-];
 
 function summarizeThreadTitle(question: string): string {
   const clean = question.replace(/\s+/g, ' ').trim();
@@ -72,7 +57,6 @@ export function ChatWorkspace({
     randomizeAssistantAvatar,
     policy,
     documents,
-    usingSampleData,
     scenario,
     team,
     deviceStatus,
@@ -87,6 +71,8 @@ export function ChatWorkspace({
     setDocuments,
     showToast,
   } = useAppStore();
+  const google = useGoogleSession();
+  const actionLog = useActionLog();
 
   const messages = activeThread?.messages ?? [];
   const ownerName = team[0]?.name ?? 'Owner';
@@ -189,10 +175,9 @@ export function ChatWorkspace({
     },
   ].filter((x): x is { label: string; route: string; question: string } => Boolean(x));
 
-  const starterPrompts = usingSampleData
-    ? FREIGHT_STARTER_PROMPTS
-    : readable.length > 0
-      ? docStarters
+  const starterPrompts =
+    readable.length > 0 && docStarters[0]
+      ? [...spec.workspaceStarters.slice(0, 3), docStarters[0]]
       : spec.workspaceStarters;
 
   const executeAsk = useCallback(
@@ -261,6 +246,32 @@ export function ChatWorkspace({
       abortRef.current = controller;
 
       try {
+        if (looksLikeAction(question)) {
+          const plan = await planActions({
+            question,
+            documents,
+            mentionedDocIds: docIds,
+            team,
+            now: new Date(),
+          });
+          if (controller.signal.aborted) throw new DOMException('Request cancelled.', 'AbortError');
+          if (plan) {
+            updateThreadMessages(targetThreadId, (prev) =>
+              prev.map((m) =>
+                m.id === botId
+                  ? {
+                      ...m,
+                      text: plan.summary,
+                      actionPlan: plan,
+                      streaming: false,
+                    }
+                  : m
+              )
+            );
+            return;
+          }
+        }
+
         const result = await ai.ask(
           {
             question,
@@ -345,6 +356,7 @@ export function ChatWorkspace({
       setThreadOrigin,
       addActivity,
       ownerName,
+      team,
     ]
   );
 
@@ -374,6 +386,64 @@ export function ChatWorkspace({
     [isStreaming, privateMode, mentionedDocIds, executeAsk]
   );
 
+  const patchPlan = useCallback(
+    (threadId: string, messageId: string, updater: (plan: ActionPlan) => ActionPlan) => {
+      updateThreadMessages(threadId, (prev) =>
+        prev.map((m) => (m.id === messageId && m.actionPlan ? { ...m, actionPlan: updater(m.actionPlan) } : m))
+      );
+    },
+    [updateThreadMessages]
+  );
+
+  const handleApproveStep = useCallback(
+    async (messageId: string, stepId: string, edits: Record<string, string>, includeRedacted: boolean) => {
+      const threadId = activeThreadId;
+      if (!threadId) return;
+      const message = (activeThread?.messages ?? messages).find((m) => m.id === messageId);
+      const plan = message?.actionPlan;
+      const raw = plan?.steps.find((s) => s.id === stepId);
+      if (!plan || !raw || raw.status === 'done' || raw.status === 'cancelled') return;
+      const step = { ...applyStepEdits(raw, edits), includeRedacted, status: 'running' as const };
+      patchPlan(threadId, messageId, (current) => ({
+        ...current,
+        steps: current.steps.map((s) => (s.id === stepId ? step : s)),
+      }));
+      const dryRun = !google.accessToken;
+      const actionResult = await executeStep(step, {
+        accessToken: google.accessToken,
+        dryRun,
+        documents,
+      });
+      patchPlan(threadId, messageId, (current) => ({
+        ...current,
+        steps: current.steps.map((s) =>
+          s.id === stepId ? { ...s, status: actionResult.ok ? 'done' : 'error', includeRedacted } : s
+        ),
+        results: [...current.results.filter((r) => r.stepId !== stepId), actionResult],
+      }));
+      actionLog.append({
+        question: plan.question,
+        result: actionResult,
+        dryRun: actionResult.dryRun,
+      });
+    },
+    [activeThread, activeThreadId, messages, patchPlan, google.accessToken, documents, actionLog]
+  );
+
+  const handleCancelStep = useCallback(
+    (messageId: string, stepId: string) => {
+      const threadId = activeThreadId;
+      if (!threadId) return;
+      patchPlan(threadId, messageId, (current) => ({
+        ...current,
+        steps: current.steps.map((s) => (s.id === stepId && s.status === 'pending' ? { ...s, status: 'cancelled' } : s)),
+      }));
+    },
+    [activeThreadId, patchPlan]
+  );
+
+  const [runningStepId, setRunningStepId] = useState<string | null>(null);
+
   const handlePrepareDevice = async () => {
     setDownloadingPct(deviceStatus.progress ?? 42);
     await ai.prepareDevice((pct) => setDownloadingPct(pct));
@@ -390,6 +460,7 @@ export function ChatWorkspace({
         </p>
 
         <div className="flex items-center gap-2 shrink-0">
+          <ConnectGoogleButton compact />
           {!isZeroState && (
             <button
               type="button"
@@ -525,15 +596,41 @@ export function ChatWorkspace({
 
               <div className="space-y-6">
                 {messages.map((msg) => (
-                  <ChatMessage
-                    key={msg.id}
-                    message={msg}
-                    assistantName={assistant.name}
-                    assistantAvatarSeed={assistant.avatarSeed}
-                    userName={ownerName}
-                    isOffline={isOffline}
-                    onInspectWhy={(m) => setInspectedMessage(m)}
-                  />
+                  <div key={msg.id} className="space-y-3">
+                    <ChatMessage
+                      message={msg}
+                      assistantName={assistant.name}
+                      assistantAvatarSeed={assistant.avatarSeed}
+                      userName={ownerName}
+                      isOffline={isOffline}
+                      onInspectWhy={(m) => setInspectedMessage(m)}
+                    />
+                    {msg.actionPlan && (
+                      <div className="space-y-3 sm:pl-10">
+                        {msg.actionPlan.steps.map((step) => {
+                          const stepResult = msg.actionPlan?.results.find((r) => r.stepId === step.id);
+                          return (
+                            <div key={step.id} className="space-y-3">
+                              <ActionConfirmCard
+                                step={step}
+                                result={stepResult}
+                                dryRun={!google.accessToken}
+                                busy={runningStepId === step.id}
+                                onApprove={(edits, includeRedacted) => {
+                                  setRunningStepId(step.id);
+                                  void handleApproveStep(msg.id, step.id, edits, includeRedacted).finally(() =>
+                                    setRunningStepId(null)
+                                  );
+                                }}
+                                onCancel={() => handleCancelStep(msg.id, step.id)}
+                              />
+                              {stepResult && <ActionResultCard step={step} result={stepResult} />}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 ))}
               </div>
 

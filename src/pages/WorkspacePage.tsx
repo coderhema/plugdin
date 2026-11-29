@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ChatWorkspace } from '../components/ChatWorkspace';
 import { EntrySetupPage } from '../components/EntrySetupPage';
+import { ActionLogPanel } from '../components/ActionLogPanel';
 import {
   BuildingIcon,
   ChatThreadIcon,
@@ -12,6 +13,7 @@ import {
   MessageIcon,
   MoonIcon,
   NewChatIcon,
+  PlugIcon,
   SidebarIcon,
   SlidersIcon,
   SunIcon,
@@ -28,10 +30,11 @@ import { Toast } from '../components/Toast';
 import { useAi } from '../services/ai/AiProvider';
 import { useAppStore } from '../state/AppStore';
 
-type SidePanelTab = 'files' | 'rules' | 'mcp' | 'team';
+type SidePanelTab = 'files' | 'rules' | 'mcp' | 'team' | 'actions';
 type ActiveView = 'ask' | SidePanelTab;
 
 const SIDE_TABS: { id: SidePanelTab; label: string; icon: typeof FileIcon }[] = [
+  { id: 'actions', label: 'Actions', icon: PlugIcon },
   { id: 'files', label: 'Files', icon: FileIcon },
   { id: 'rules', label: 'Rules', icon: SlidersIcon },
   { id: 'mcp', label: 'MCP', icon: TerminalIcon },
@@ -129,6 +132,8 @@ export function WorkspacePage() {
 
   const renderPanelContent = (tab: SidePanelTab) => {
     switch (tab) {
+      case 'actions':
+        return <ActionLogPanel />;
       case 'files':
         return (
           <FilesPanel
