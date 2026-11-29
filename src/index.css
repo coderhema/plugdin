@@ -153,6 +153,10 @@
 }
 
 @layer base {
+  :root {
+    --vv-bottom-inset: 0px;
+  }
+
   html {
     background-color: var(--astryx-bg-body);
     color: var(--astryx-text-primary);
@@ -163,28 +167,25 @@
     overflow-x: clip;
   }
 
+  html,
+  body,
+  #root {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
   body {
     background-color: var(--astryx-bg-body);
     color: var(--astryx-text-primary);
     font-size: var(--astryx-text-body-size);
     line-height: 1.55;
     margin: 0;
-    min-height: 100dvh;
     overflow-x: clip;
   }
 
   .dark body {
     letter-spacing: 0.005em;
-  }
-
-  @media (min-width: 40rem) {
-    html,
-    body,
-    #root {
-      height: 100dvh;
-      max-height: 100dvh;
-      overflow: hidden;
-    }
   }
 
   h1, h2 {
@@ -525,6 +526,33 @@
 
 .safe-sheet-bottom {
   padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+
+/* Lock the app to the dynamic viewport; --vv-bottom-inset lifts it above the keyboard
+   when the layout viewport does not shrink on its own. */
+.app-shell {
+  height: calc(100dvh - var(--vv-bottom-inset, 0px));
+  max-height: calc(100dvh - var(--vv-bottom-inset, 0px));
+  overflow: hidden;
+}
+
+/* Scrollable column above a docked composer. Bottom padding keeps the last
+   message or footer clear of the bar if anything ever overlays. */
+.chat-scroll {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Chat input docked to the visible bottom, with room for the home indicator. */
+.composer-dock {
+  flex-shrink: 0;
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  background-color: var(--astryx-bg-surface);
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
 }
 
 .skip-link {

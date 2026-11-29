@@ -462,8 +462,8 @@ export function EntrySetupPage() {
   );
 
   return (
-    <div className="relative min-h-dvh sm:h-dvh sm:overflow-hidden bg-ground text-ink flex flex-col sm:p-2.5">
-      <div className="relative flex-1 flex flex-col sm:min-h-0 bg-surface sm:rounded-2xl sm:border sm:border-hairline overflow-hidden">
+    <div className="app-shell relative bg-ground text-ink flex flex-col sm:p-2.5">
+      <div className="relative flex-1 flex flex-col min-h-0 bg-surface sm:rounded-2xl sm:border sm:border-hairline overflow-hidden">
         {/* Minimal Astryx Entry Top Bar */}
         <header className="shrink-0 h-14 px-4 sm:px-6 border-b border-hairline flex items-center justify-between gap-4">
           <div className="flex items-center shrink-0">
@@ -498,7 +498,8 @@ export function EntrySetupPage() {
 
         {/* Chat-Only Setup Workspace */}
         {isZeroState ? (
-          <main className="relative flex-1 sm:overflow-y-auto px-4 sm:px-6 py-8 flex flex-col">
+          <>
+          <main className="chat-scroll relative px-4 sm:px-6 py-8 flex flex-col">
             <div className="max-w-[660px] w-full mx-auto space-y-7 my-auto">
               <div className="text-center space-y-3">
                 <div className="flex flex-col items-center gap-2">
@@ -532,8 +533,6 @@ export function EntrySetupPage() {
                 </div>
               </div>
 
-              {composerElement}
-
               <div
                 data-tour="starters"
                 aria-label="Quick business setup examples"
@@ -562,8 +561,8 @@ export function EntrySetupPage() {
                 {
                   label: 'Set up your business',
                   onClick: () => {
-                    document.querySelector<HTMLTextAreaElement>('main textarea')?.focus();
-                    window.scrollTo({ top: 0 });
+                    document.querySelector<HTMLTextAreaElement>('textarea')?.focus();
+                    document.querySelector<HTMLElement>('main.chat-scroll')?.scrollTo({ top: 0 });
                   },
                 },
               ]}
@@ -578,9 +577,13 @@ export function EntrySetupPage() {
               ]}
             />
           </main>
+          <div className="composer-dock px-4 sm:px-6 pt-2">
+            <div className="max-w-[680px] mx-auto">{composerElement}</div>
+          </div>
+          </>
         ) : (
           <>
-            <main className="relative flex-1 sm:overflow-y-auto px-4 sm:px-6 py-6">
+            <main className="chat-scroll relative px-4 sm:px-6 py-6">
               <div className="max-w-[680px] mx-auto space-y-6">
                 {messages.map((msg, idx) => {
                   const isLastAssistant =
@@ -783,7 +786,7 @@ export function EntrySetupPage() {
               </div>
             </main>
 
-            <div className="shrink-0 bg-surface px-4 sm:px-6 pt-2 pb-4">
+            <div className="composer-dock px-4 sm:px-6 pt-2">
               <div className="max-w-[680px] mx-auto">{composerElement}</div>
             </div>
           </>

@@ -154,12 +154,7 @@ export function SiteFooter({ product, developers, invite, tour }: SiteFooterProp
         ])}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-xs text-smoke">
-        <p>
-          <span translate="no">Plugdin</span> by Tolulope Olugbemi, 2026
-          <span aria-hidden="true"> · </span>
-          Built for the Firebase Hybrid AI Hackathon
-        </p>
+      <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-1">
         <button
           type="button"
           onClick={() => goToTop(rootRef.current)}

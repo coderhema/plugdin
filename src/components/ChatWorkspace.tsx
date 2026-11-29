@@ -376,7 +376,7 @@ export function ChatWorkspace({
   };
 
   return (
-    <div className="relative flex-1 flex flex-col sm:min-h-0">
+    <div className="relative flex-1 flex flex-col min-h-0">
       {/* Astryx Chat Header Bar */}
       <div className="shrink-0 h-12 px-4 sm:px-5 border-b border-hairline flex items-center justify-between gap-3">
         <p className="text-sm font-semibold text-ink truncate min-w-0">
@@ -414,7 +414,8 @@ export function ChatWorkspace({
 
       {/* Zero-State: Astryx AI Chat Landing Template */}
       {isZeroState ? (
-        <div className="relative flex-1 sm:overflow-y-auto px-4 sm:px-6 py-8 flex flex-col">
+        <>
+        <div className="chat-scroll relative px-4 sm:px-6 py-8 flex flex-col">
           <div className="max-w-[660px] w-full mx-auto space-y-7 my-auto">
             <DeviceAndOfflineBanners
               deviceStatus={deviceStatus}
@@ -458,25 +459,7 @@ export function ChatWorkspace({
               </div>
             </div>
 
-            {/* Centered Astryx 28px-Radius Prompt Composer */}
-            <div data-tour="ask">
-              <Composer
-                assistantName={assistant.name}
-                companyName={assistant.companyName}
-                value={draft}
-                onChange={setDraft}
-                documents={documents}
-                mentionedDocIds={mentionedDocIds}
-                onMentionedDocIdsChange={setMentionedDocIds}
-                privateMode={privateMode}
-                onPrivateModeChange={setPrivateMode}
-                onSubmit={() => void submitQuestion(draft)}
-                isBusy={isStreaming}
-                onCancel={() => abortRef.current?.abort()}
-              />
-            </div>
-
-            {/* Suggestion Buttons below composer */}
+            {/* Suggestion Buttons — composer is docked below this scroll area */}
             <div
               data-tour="starters"
               aria-label="Suggested questions"
@@ -513,10 +496,29 @@ export function ChatWorkspace({
             ]}
           />
         </div>
+          <div className="composer-dock px-4 sm:px-6 pt-2">
+            <div className="max-w-[680px] mx-auto" data-tour="ask">
+              <Composer
+                assistantName={assistant.name}
+                companyName={assistant.companyName}
+                value={draft}
+                onChange={setDraft}
+                documents={documents}
+                mentionedDocIds={mentionedDocIds}
+                onMentionedDocIdsChange={setMentionedDocIds}
+                privateMode={privateMode}
+                onPrivateModeChange={setPrivateMode}
+                onSubmit={() => void submitQuestion(draft)}
+                isBusy={isStreaming}
+                onCancel={() => abortRef.current?.abort()}
+              />
+            </div>
+          </div>
+        </>
       ) : (
         /* Active State: Astryx AI Chat Conversation Template */
         <>
-          <div className="relative flex-1 sm:overflow-y-auto px-4 sm:px-6 py-6">
+          <div className="chat-scroll relative px-4 sm:px-6 py-6">
             <div className="max-w-[680px] mx-auto space-y-6">
               <DeviceAndOfflineBanners
                 deviceStatus={deviceStatus}
@@ -585,7 +587,7 @@ export function ChatWorkspace({
             </div>
           </div>
 
-          <div className="shrink-0 bg-surface px-4 sm:px-6 pt-2 pb-4">
+          <div className="composer-dock px-4 sm:px-6 pt-2">
             <div className="max-w-[680px] mx-auto">
               <Composer
                 assistantName={assistant.name}

@@ -406,7 +406,7 @@ export function WorkspacePage() {
   );
 
   return (
-    <div className="relative min-h-dvh sm:h-dvh sm:overflow-hidden bg-ground text-ink flex flex-col sm:flex-row sm:p-2.5 sm:gap-2.5">
+    <div className="app-shell relative bg-ground text-ink flex flex-col sm:flex-row sm:p-2.5 sm:gap-2.5">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
@@ -481,14 +481,14 @@ export function WorkspacePage() {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex-1 flex flex-col xl:flex-row sm:min-h-0 xl:gap-2.5 min-w-0"
+        className="flex-1 flex flex-col xl:flex-row min-h-0 xl:gap-2.5 min-w-0"
       >
         {/* Center Astryx AI Chat Canvas */}
         <section
           aria-label="Assistant chat"
           className={`${
             activeView === 'ask' ? 'flex' : 'hidden'
-          } relative xl:flex flex-1 flex-col min-w-0 sm:min-h-0 bg-surface sm:rounded-2xl sm:border sm:border-hairline overflow-hidden`}
+          } relative xl:flex flex-1 flex-col min-w-0 min-h-0 bg-surface sm:rounded-2xl sm:border sm:border-hairline overflow-hidden`}
         >
           <ChatWorkspace
             inspectorOpen={inspectorOpen}
@@ -504,7 +504,7 @@ export function WorkspacePage() {
           aria-label="Files, routing rules, MCP, and team"
           className={`${activeView !== 'ask' ? 'flex' : 'hidden'} ${
             inspectorOpen ? 'xl:flex' : 'xl:hidden'
-          } relative flex-col flex-1 xl:flex-none min-w-0 xl:w-[392px] xl:shrink-0 bg-surface sm:rounded-2xl sm:border sm:border-hairline sm:min-h-0 overflow-hidden`}
+          } relative flex-col flex-1 xl:flex-none min-w-0 min-h-0 xl:w-[392px] xl:shrink-0 bg-surface sm:rounded-2xl sm:border sm:border-hairline overflow-hidden`}
         >
           {/* Panel Header Tabs */}
           <div className="flex items-center justify-between gap-2 px-3 h-12 shrink-0 border-b border-hairline">
@@ -545,7 +545,7 @@ export function WorkspacePage() {
             </button>
           </div>
 
-          <div className="relative flex-1 min-h-0 sm:overflow-y-auto px-4 sm:px-5 py-4">
+          <div className="chat-scroll relative px-4 sm:px-5 py-4">
             {renderPanelContent(sideTab)}
           </div>
         </aside>
